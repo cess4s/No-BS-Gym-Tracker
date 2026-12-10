@@ -38,7 +38,7 @@ export const LineChart: React.FC<LineChartProps> = ({
   if (data.length === 0) {
     return (
       <View style={[styles.emptyBox, { height }]}>
-        <Text style={styles.emptyText}>Henüz grafik verisi yok.</Text>
+        <Text style={styles.emptyText}>No chart data yet.</Text>
       </View>
     );
   }
@@ -50,7 +50,7 @@ export const LineChart: React.FC<LineChartProps> = ({
           {data[0].value} {unit}
         </Text>
         <Text style={styles.emptyText}>
-          {data[0].label} • Trend çizgisi için en az 2 antrenman kaydı gerekir.
+          {data[0].label} • At least 2 logged sessions are needed for a trend line.
         </Text>
       </View>
     );

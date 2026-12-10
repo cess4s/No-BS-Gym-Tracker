@@ -19,7 +19,7 @@ export function configureNotifications(): void {
 export async function ensureNotificationChannel(): Promise<void> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('rest-timer', {
-      name: 'Dinlenme Sayacı',
+      name: 'Rest Timer',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 150, 250],
       sound: 'default',
@@ -50,8 +50,8 @@ export async function scheduleRestDoneNotification(
 
     const id = await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Dinlenme Bitti!',
-        body: 'Sıradaki sete geçmeye hazırsın.',
+        title: 'Rest Complete!',
+        body: 'Time for your next set.',
         sound: true,
       },
       trigger: {

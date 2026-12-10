@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -17,9 +18,11 @@ import {
   Exercise,
   ExerciseStatsSummary,
   OverallStats,
+  TemplateWithExercises,
 } from '../types/models';
 import {
   getAllExercises,
+  getAllTemplatesWithExercises,
   getExerciseStats,
   getOverallStats,
 } from '../db/repositories';
@@ -44,28 +47,89 @@ export const StatsScreen: React.FC = () => {
     totalVolume: 0,
   });
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [templates, setTemplates] = useState<TemplateWithExercises[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<number | 'all'>(
+    'all'
+  );
   const [selectedExId, setSelectedExId] = useState<number | null>(null);
   const [stats, setStats] = useState<ExerciseStatsSummary | null>(null);
   const [metric, setMetric] = useState<MetricType>('maxWeight');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState('');
   const [busyBackup, setBusyBackup] = useState(false);
+
+  const visibleExercises = useMemo(() => {
+    if (selectedTemplateId === 'all') {
+      return exercises;
+    }
+    const tpl = templates.find((t) => t.id === selectedTemplateId);
+    if (!tpl) return exercises;
+
+    const byId = new Map(exercises.map((e) => [e.id, e]));
+    const seen = new Set<number>();
+    const ordered: Exercise[] = [];
+    for (const te of tpl.exercises) {
+      if (seen.has(te.exercise_id)) continue;
+      const found = byId.get(te.exercise_id);
+      if (found) {
+        seen.add(te.exercise_id);
+        ordered.push(found);
+      }
+    }
+    return ordered;
+  }, [exercises, templates, selectedTemplateId]);
 
   const loadAll = useCallback(() => {
     setOverall(getOverallStats());
     const list = getAllExercises();
+    const tplList = getAllTemplatesWithExercises();
     setExercises(list);
+    setTemplates(tplList);
+
+    const activeTplValid =
+      selectedTemplateId === 'all' ||
+      tplList.some((t) => t.id === selectedTemplateId);
+    const effectiveTplId = activeTplValid ? selectedTemplateId : 'all';
+    if (!activeTplValid) {
+      setSelectedTemplateId('all');
+    }
+
+    let pool = list;
+    if (effectiveTplId !== 'all') {
+      const tpl = tplList.find((t) => t.id === effectiveTplId);
+      if (tpl) {
+        const byId = new Map(list.map((e) => [e.id, e]));
+        const seen = new Set<number>();
+        pool = [];
+        for (const te of tpl.exercises) {
+          if (seen.has(te.exercise_id)) continue;
+          const found = byId.get(te.exercise_id);
+          if (found) {
+            seen.add(te.exercise_id);
+            pool.push(found);
+          }
+        }
+      }
+    }
 
     const paramId = route.params?.selectedExerciseId;
+    if (paramId && list.some((e) => e.id === paramId)) {
+      if (!pool.some((e) => e.id === paramId)) {
+        setSelectedTemplateId('all');
+      }
+      setSelectedExId(paramId);
+      setStats(getExerciseStats(paramId));
+      return;
+    }
+
     const targetId =
-      paramId && list.some((e) => e.id === paramId)
-        ? paramId
-        : selectedExId && list.some((e) => e.id === selectedExId)
-          ? selectedExId
-          : list[0]?.id ?? null;
+      selectedExId && pool.some((e) => e.id === selectedExId)
+        ? selectedExId
+        : pool[0]?.id ?? list[0]?.id ?? null;
 
     setSelectedExId(targetId);
     setStats(targetId ? getExerciseStats(targetId) : null);
-  }, [route.params?.selectedExerciseId, selectedExId]);
+  }, [route.params?.selectedExerciseId, selectedExId, selectedTemplateId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -74,16 +138,49 @@ export const StatsScreen: React.FC = () => {
   );
 
   useEffect(() => {
-    if (route.params?.selectedExerciseId) {
-      setSelectedExId(route.params.selectedExerciseId);
-      setStats(getExerciseStats(route.params.selectedExerciseId));
+    const paramId = route.params?.selectedExerciseId;
+    if (paramId) {
+      if (!visibleExercises.some((e) => e.id === paramId)) {
+        setSelectedTemplateId('all');
+      }
+      setSelectedExId(paramId);
+      setStats(getExerciseStats(paramId));
     }
   }, [route.params?.selectedExerciseId]);
+
+  const handleSelectWorkoutFilter = (tplId: number | 'all') => {
+    setSelectedTemplateId(tplId);
+    if (tplId === 'all') {
+      if (!selectedExId && exercises[0]) {
+        setSelectedExId(exercises[0].id);
+        setStats(getExerciseStats(exercises[0].id));
+      }
+      return;
+    }
+
+    const tpl = templates.find((t) => t.id === tplId);
+    if (!tpl) return;
+    const tplExerciseIds = tpl.exercises.map((te) => te.exercise_id);
+    if (selectedExId && tplExerciseIds.includes(selectedExId)) {
+      return;
+    }
+    const firstValidId = tplExerciseIds.find((id) =>
+      exercises.some((e) => e.id === id)
+    );
+    if (firstValidId !== undefined) {
+      setSelectedExId(firstValidId);
+      setStats(getExerciseStats(firstValidId));
+    } else {
+      setSelectedExId(null);
+      setStats(null);
+    }
+  };
 
   const handleSelectExercise = (id: number) => {
     setSelectedExId(id);
     setStats(getExerciseStats(id));
     setPickerOpen(false);
+    setPickerSearch('');
   };
 
   const handleExport = async () => {
@@ -91,13 +188,13 @@ export const StatsScreen: React.FC = () => {
       setBusyBackup(true);
       const res = await exportBackupToJson();
       Alert.alert(
-        'Yedek Hazır',
-        `${res.counts.exercises} egzersiz, ${res.counts.templates} workout şablonu, ${res.counts.sessions} antrenman ve ${res.counts.sets} set dışa aktarıldı.`
+        'Backup Ready',
+        `Exported ${res.counts.exercises} exercises, ${res.counts.templates} templates, ${res.counts.sessions} workouts, and ${res.counts.sets} sets.`
       );
     } catch (err) {
       Alert.alert(
-        'Dışa Aktarma Hatası',
-        err instanceof Error ? err.message : 'Bilinmeyen bir hata oluştu.'
+        'Export Error',
+        err instanceof Error ? err.message : 'An unknown error occurred.'
       );
     } finally {
       setBusyBackup(false);
@@ -106,12 +203,12 @@ export const StatsScreen: React.FC = () => {
 
   const handleImport = () => {
     Alert.alert(
-      'Yedekten Geri Yükle',
-      'Seçeceğin JSON yedeği mevcut tüm verilerinin yerine yazılacak. Devam etmek istiyor musun?',
+      'Restore from Backup',
+      'The selected JSON backup will replace all your current data. Do you want to continue?',
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Dosya Seç ve Yükle',
+          text: 'Choose File & Restore',
           style: 'destructive',
           onPress: async () => {
             try {
@@ -120,16 +217,16 @@ export const StatsScreen: React.FC = () => {
               if (!res.cancelled && res.counts) {
                 loadAll();
                 Alert.alert(
-                  'Geri Yükleme Başarılı',
-                  `${res.counts.exercises} egzersiz, ${res.counts.templates} şablon, ${res.counts.sessions} antrenman yüklendi.`
+                  'Restore Complete',
+                  `Loaded ${res.counts.exercises} exercises, ${res.counts.templates} templates, and ${res.counts.sessions} workouts.`
                 );
               }
             } catch (err) {
               Alert.alert(
-                'İçe Aktarma Hatası',
+                'Import Error',
                 err instanceof Error
                   ? err.message
-                  : 'Yedek dosyası okunamadı.'
+                  : 'Could not read backup file.'
               );
             } finally {
               setBusyBackup(false);
@@ -139,6 +236,16 @@ export const StatsScreen: React.FC = () => {
       ]
     );
   };
+
+  const filteredModalExercises = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    if (!q) return visibleExercises;
+    return visibleExercises.filter(
+      (e) =>
+        e.name.toLowerCase().includes(q) ||
+        e.muscle_group.toLowerCase().includes(q)
+    );
+  }, [visibleExercises, pickerSearch]);
 
   const chartData =
     stats?.points.map((p) => ({
@@ -158,38 +265,124 @@ export const StatsScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.screenTitle}>İstatistikler & Yedek</Text>
+        <Text style={styles.screenTitle}>Stats & Backup</Text>
 
         {/* Overall KPI grid */}
         <View style={styles.kpiGrid}>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiVal}>{overall.totalWorkouts}</Text>
-            <Text style={styles.kpiLbl}>Toplam Antrenman</Text>
+            <Text style={styles.kpiLbl}>Total Workouts</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiVal}>{overall.workoutsLast7Days}</Text>
-            <Text style={styles.kpiLbl}>Son 7 Gün</Text>
+            <Text style={styles.kpiLbl}>Last 7 Days</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiVal}>{overall.totalCompletedSets}</Text>
-            <Text style={styles.kpiLbl}>Tamamlanan Set</Text>
+            <Text style={styles.kpiLbl}>Completed Sets</Text>
           </View>
           <View style={styles.kpiCard}>
             <Text style={styles.kpiVal}>{formatVolume(overall.totalVolume)}</Text>
-            <Text style={styles.kpiLbl}>Toplam Hacim</Text>
+            <Text style={styles.kpiLbl}>Total Volume</Text>
           </View>
         </View>
 
-        {/* Exercise Selector */}
+        {/* Exercise Analytics Card */}
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Egzersiz Analizi</Text>
+          <Text style={styles.sectionTitle}>Exercise Analytics</Text>
+
+          {templates.length > 0 && (
+            <View style={styles.filterGroup}>
+              <Text style={styles.filterLabel}>Filter by Workout</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                <TouchableOpacity
+                  style={[
+                    styles.filterChip,
+                    selectedTemplateId === 'all' && styles.filterChipActive,
+                  ]}
+                  onPress={() => handleSelectWorkoutFilter('all')}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      selectedTemplateId === 'all' && styles.filterChipTextActive,
+                    ]}
+                  >
+                    All Exercises
+                  </Text>
+                </TouchableOpacity>
+
+                {templates.map((tpl) => {
+                  const active = selectedTemplateId === tpl.id;
+                  return (
+                    <TouchableOpacity
+                      key={tpl.id}
+                      style={[
+                        styles.filterChip,
+                        active && styles.filterChipActive,
+                      ]}
+                      onPress={() => handleSelectWorkoutFilter(tpl.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          active && styles.filterChipTextActive,
+                        ]}
+                      >
+                        {tpl.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          {selectedTemplateId !== 'all' && visibleExercises.length > 0 && (
+            <View style={styles.filterGroup}>
+              <Text style={styles.filterLabel}>Workout Exercises</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {visibleExercises.map((ex) => {
+                  const active = selectedExId === ex.id;
+                  return (
+                    <TouchableOpacity
+                      key={ex.id}
+                      style={[
+                        styles.exQuickChip,
+                        active && styles.exQuickChipActive,
+                      ]}
+                      onPress={() => handleSelectExercise(ex.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.exQuickChipText,
+                          active && styles.exQuickChipTextActive,
+                        ]}
+                      >
+                        {ex.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
           <TouchableOpacity
             style={styles.selectorBtn}
             onPress={() => setPickerOpen(true)}
           >
-            <View>
-              <Text style={styles.selectorName}>
-                {stats?.exercise.name ?? 'Egzersiz seç'}
+            <View style={styles.selectorInfo}>
+              <Text style={styles.selectorName} numberOfLines={1}>
+                {stats?.exercise.name ?? 'Select an exercise'}
               </Text>
               {stats ? (
                 <Text style={styles.selectorMuscle}>
@@ -207,28 +400,28 @@ export const StatsScreen: React.FC = () => {
                   <Text style={styles.prVal}>
                     {formatWeight(stats.prWeight)} kg
                   </Text>
-                  <Text style={styles.prLbl}>En Yüksek Ağırlık</Text>
+                  <Text style={styles.prLbl}>Max Weight</Text>
                 </View>
                 <View style={styles.prBox}>
                   <Text style={styles.prVal}>
                     {formatWeight(stats.best1RM)} kg
                   </Text>
-                  <Text style={styles.prLbl}>Tahmini 1RM</Text>
+                  <Text style={styles.prLbl}>Est. 1RM</Text>
                 </View>
                 <View style={styles.prBox}>
                   <Text style={styles.prVal}>
                     {formatVolume(stats.bestSessionVolume)}
                   </Text>
-                  <Text style={styles.prLbl}>En İyi Hacim</Text>
+                  <Text style={styles.prLbl}>Best Volume</Text>
                 </View>
               </View>
 
               <View style={styles.metricTabs}>
                 {(
                   [
-                    { key: 'maxWeight', label: 'Maks Ağırlık' },
-                    { key: 'estimated1RM', label: 'Tahmini 1RM' },
-                    { key: 'totalVolume', label: 'Hacim' },
+                    { key: 'maxWeight', label: 'Max Weight' },
+                    { key: 'estimated1RM', label: 'Est. 1RM' },
+                    { key: 'totalVolume', label: 'Volume' },
                   ] as const
                 ).map((t) => {
                   const active = metric === t.key;
@@ -259,7 +452,8 @@ export const StatsScreen: React.FC = () => {
               {/* RIR Distribution */}
               <View style={styles.rirSection}>
                 <Text style={styles.rirTitle}>
-                  RIR Dağılımı ({totalRirCount} set)
+                  RIR Distribution ({totalRirCount}{' '}
+                  {totalRirCount === 1 ? 'set' : 'sets'})
                 </Text>
                 <View style={styles.rirGrid}>
                   {RIR_OPTIONS.map((opt) => {
@@ -280,7 +474,7 @@ export const StatsScreen: React.FC = () => {
                           {count}
                         </Text>
                         <Text style={styles.rirName}>{opt.label}</Text>
-                        <Text style={styles.rirPct}>%{pct}</Text>
+                        <Text style={styles.rirPct}>{pct}%</Text>
                       </View>
                     );
                   })}
@@ -294,10 +488,10 @@ export const StatsScreen: React.FC = () => {
         <View style={styles.sectionCard}>
           <View style={styles.backupHeader}>
             <Ionicons name="cloud-download-outline" size={20} color={COLORS.primary} />
-            <Text style={styles.sectionTitle}>Yedekleme (JSON İçe / Dışa Aktar)</Text>
+            <Text style={styles.sectionTitle}>Backup (JSON Import / Export)</Text>
           </View>
           <Text style={styles.backupDesc}>
-            Tüm egzersizlerini, workout şablonlarını ve antrenman geçmişini tek bir JSON dosyası olarak dışa aktarabilir veya başka bir telefondan geri yükleyebilirsin.
+            Export all your exercises, workout templates, and training history into a single JSON file or restore on another device.
           </Text>
 
           <View style={styles.backupActions}>
@@ -307,7 +501,7 @@ export const StatsScreen: React.FC = () => {
               onPress={handleExport}
             >
               <Ionicons name="share-outline" size={17} color="#FFFFFF" />
-              <Text style={styles.exportText}>Dışa Aktar (JSON)</Text>
+              <Text style={styles.exportText}>Export (JSON)</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -316,7 +510,7 @@ export const StatsScreen: React.FC = () => {
               onPress={handleImport}
             >
               <Ionicons name="folder-open-outline" size={17} color={COLORS.text} />
-              <Text style={styles.importText}>İçe Aktar</Text>
+              <Text style={styles.importText}>Import</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -326,18 +520,36 @@ export const StatsScreen: React.FC = () => {
         visible={pickerOpen}
         transparent
         animationType="slide"
-        onRequestClose={() => setPickerOpen(false)}
+        onRequestClose={() => {
+          setPickerOpen(false);
+          setPickerSearch('');
+        }}
       >
         <Pressable
           style={styles.modalBackdrop}
-          onPress={() => setPickerOpen(false)}
+          onPress={() => {
+            setPickerOpen(false);
+            setPickerSearch('');
+          }}
         >
           <Pressable style={styles.modalSheet} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Egzersiz Seç</Text>
+            <Text style={styles.modalTitle}>Select Exercise</Text>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search exercise or muscle group..."
+              placeholderTextColor={COLORS.textMuted}
+              value={pickerSearch}
+              onChangeText={setPickerSearch}
+            />
             <FlatList
-              data={exercises}
+              data={filteredModalExercises}
               keyExtractor={(item) => String(item.id)}
-              style={{ maxHeight: 420 }}
+              style={{ maxHeight: 380 }}
+              ListEmptyComponent={
+                <Text style={styles.emptySearchText}>
+                  No matching exercises found.
+                </Text>
+              }
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.pickerRow}
@@ -415,6 +627,61 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
   },
+  filterGroup: {
+    gap: 6,
+  },
+  filterLabel: {
+    color: COLORS.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  chipRow: {
+    gap: 8,
+  },
+  filterChip: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  filterChipActive: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+  },
+  filterChipText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  filterChipTextActive: {
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  exQuickChip: {
+    backgroundColor: COLORS.bg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  exQuickChipActive: {
+    backgroundColor: COLORS.successSoft,
+    borderColor: COLORS.success,
+  },
+  exQuickChipText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  exQuickChipTextActive: {
+    color: COLORS.success,
+    fontWeight: '700',
+  },
   selectorBtn: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -424,6 +691,10 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 10,
     padding: 12,
+  },
+  selectorInfo: {
+    flex: 1,
+    marginRight: 8,
   },
   selectorName: {
     color: COLORS.text,
@@ -583,6 +854,22 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
     marginBottom: 12,
+  },
+  searchInput: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: COLORS.text,
+    marginBottom: 10,
+  },
+  emptySearchText: {
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    paddingVertical: 20,
+    fontSize: 13,
   },
   pickerRow: {
     flexDirection: 'row',

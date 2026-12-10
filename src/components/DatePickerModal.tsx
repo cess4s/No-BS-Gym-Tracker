@@ -10,8 +10,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import {
+  getMonthYearLabel,
   getTodayISO,
-  getTurkishMonthYear,
   parseISODate,
   shiftDateISO,
   toISODate,
@@ -25,12 +25,12 @@ interface DatePickerModalProps {
   onClose: () => void;
 }
 
-const WEEK_DAYS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+const WEEK_DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 export const DatePickerModal: React.FC<DatePickerModalProps> = ({
   visible,
   initialDate,
-  title = 'Tarih Seç',
+  title = 'Select Date',
   onSelect,
   onClose,
 }) => {
@@ -94,7 +94,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
                 onClose();
               }}
             >
-              <Text style={styles.shortcutText}>Bugün</Text>
+              <Text style={styles.shortcutText}>Today</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.shortcutBtn}
@@ -103,7 +103,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
                 onClose();
               }}
             >
-              <Text style={styles.shortcutText}>Dün</Text>
+              <Text style={styles.shortcutText}>Yesterday</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.shortcutBtn}
@@ -112,7 +112,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
                 onClose();
               }}
             >
-              <Text style={styles.shortcutText}>2 Gün Önce</Text>
+              <Text style={styles.shortcutText}>2 Days Ago</Text>
             </TouchableOpacity>
           </View>
 
@@ -121,7 +121,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
               <Ionicons name="chevron-back" size={20} color={COLORS.text} />
             </TouchableOpacity>
             <Text style={styles.monthText}>
-              {getTurkishMonthYear(viewYear, viewMonth)}
+              {getMonthYearLabel(viewYear, viewMonth)}
             </Text>
             <TouchableOpacity onPress={() => changeMonth(1)} style={styles.navBtn}>
               <Ionicons name="chevron-forward" size={20} color={COLORS.text} />
@@ -172,7 +172,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
 
           <View style={styles.footer}>
             <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-              <Text style={styles.cancelText}>İptal</Text>
+              <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.confirmBtn}
@@ -181,7 +181,7 @@ export const DatePickerModal: React.FC<DatePickerModalProps> = ({
                 onClose();
               }}
             >
-              <Text style={styles.confirmText}>Seç ({selectedISO})</Text>
+              <Text style={styles.confirmText}>Select ({selectedISO})</Text>
             </TouchableOpacity>
           </View>
         </Pressable>

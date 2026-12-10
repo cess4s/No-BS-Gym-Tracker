@@ -55,24 +55,24 @@ export const WorkoutsScreen: React.FC = () => {
       const sessionId = startSessionFromTemplate(dateModalTemplateId, dateISO, false);
       navigation.navigate('ActiveWorkout', { sessionId });
     } else {
-      const sessionId = startEmptySession('Serbest Antrenman', dateISO, false);
+      const sessionId = startEmptySession('Free Workout', dateISO, false);
       navigation.navigate('ActiveWorkout', { sessionId });
     }
   };
 
   const handleStartEmptyLive = () => {
-    const sessionId = startEmptySession('Serbest Antrenman', getTodayISO(), true);
+    const sessionId = startEmptySession('Free Workout', getTodayISO(), true);
     navigation.navigate('ActiveWorkout', { sessionId });
   };
 
   const handleDeleteTemplate = (tpl: TemplateWithExercises) => {
     Alert.alert(
-      'Workout Sil',
-      `"${tpl.name}" şablonunu silmek istiyor musun? (Geçmiş antrenman kayıtların silinmez.)`,
+      'Delete Workout',
+      `Delete "${tpl.name}" template? (Your past workout logs will not be deleted.)`,
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Sil',
+          text: 'Delete',
           style: 'destructive',
           onPress: () => {
             deleteTemplate(tpl.id);
@@ -92,10 +92,10 @@ export const WorkoutsScreen: React.FC = () => {
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <View style={styles.topRow}>
-              <View>
-                <Text style={styles.screenTitle}>Antrenmanlar</Text>
+              <View style={styles.titleWrap}>
+                <Text style={styles.screenTitle}>Workouts</Text>
                 <Text style={styles.screenSubtitle}>
-                  Şablon seç, canlı başlat veya eski tarihe kaydet
+                  Pick a template, start live, or log a past date
                 </Text>
               </View>
               <TouchableOpacity
@@ -104,7 +104,7 @@ export const WorkoutsScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Ionicons name="add" size={18} color="#FFFFFF" />
-                <Text style={styles.newBtnText}>Yeni Workout</Text>
+                <Text style={styles.newBtnText}>New Workout</Text>
               </TouchableOpacity>
             </View>
 
@@ -115,7 +115,7 @@ export const WorkoutsScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Ionicons name="flash-outline" size={16} color={COLORS.primary} />
-                <Text style={styles.quickBtnText}>Boş Canlı Antrenman</Text>
+                <Text style={styles.quickBtnText}>Empty Live</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -124,7 +124,7 @@ export const WorkoutsScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Ionicons name="calendar-outline" size={16} color={COLORS.textSecondary} />
-                <Text style={styles.quickBtnSecondary}>Boş Geçmiş Kayıt</Text>
+                <Text style={styles.quickBtnSecondary}>Empty Past Log</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -132,9 +132,9 @@ export const WorkoutsScreen: React.FC = () => {
         ListEmptyComponent={
           <View style={styles.emptyCard}>
             <Ionicons name="barbell-outline" size={40} color={COLORS.textMuted} />
-            <Text style={styles.emptyTitle}>Henüz workout şablonun yok</Text>
+            <Text style={styles.emptyTitle}>No workout templates yet</Text>
             <Text style={styles.emptyDesc}>
-              Sağ üstteki "+ Yeni Workout" butonundan egzersizlerini sıralayıp şablon oluşturabilirsin.
+              Tap "+ New Workout" in the top right to build an ordered workout template.
             </Text>
           </View>
         }
@@ -144,8 +144,8 @@ export const WorkoutsScreen: React.FC = () => {
               <View style={styles.cardTitleWrap}>
                 <Text style={styles.cardTitle}>{item.name}</Text>
                 <Text style={styles.cardMeta}>
-                  {item.exercises.length} egzersiz •{' '}
-                  {item.exercises.reduce((sum, e) => sum + e.default_sets, 0)} set
+                  {item.exercises.length} exercises •{' '}
+                  {item.exercises.reduce((sum, e) => sum + e.default_sets, 0)} sets
                 </Text>
               </View>
 
@@ -175,7 +175,7 @@ export const WorkoutsScreen: React.FC = () => {
                     <Text style={styles.previewName} numberOfLines={1}>
                       {ex.exercise_name}
                     </Text>
-                    <Text style={styles.previewSets}>{ex.default_sets} set</Text>
+                    <Text style={styles.previewSets}>{ex.default_sets} sets</Text>
                   </View>
                 ))}
               </View>
@@ -188,7 +188,7 @@ export const WorkoutsScreen: React.FC = () => {
                 activeOpacity={0.85}
               >
                 <Ionicons name="play" size={16} color="#FFFFFF" />
-                <Text style={styles.startLiveText}>Canlı Başlat</Text>
+                <Text style={styles.startLiveText}>Start Live</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -197,7 +197,7 @@ export const WorkoutsScreen: React.FC = () => {
                 activeOpacity={0.85}
               >
                 <Ionicons name="calendar-outline" size={16} color={COLORS.text} />
-                <Text style={styles.pastDateText}>Geçmiş Tarih</Text>
+                <Text style={styles.pastDateText}>Log Past Date</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -207,7 +207,7 @@ export const WorkoutsScreen: React.FC = () => {
       <DatePickerModal
         visible={dateModalVisible}
         initialDate={shiftDateISO(getTodayISO(), -1)}
-        title="Hangi Tarih İçin Antrenman Gireceksin?"
+        title="Which Date Do You Want to Log?"
         onSelect={handleSelectDate}
         onClose={() => setDateModalVisible(false)}
       />
@@ -235,6 +235,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  titleWrap: {
+    flex: 1,
+    flexShrink: 1,
+  },
   screenTitle: {
     color: COLORS.text,
     fontSize: 24,
@@ -246,6 +250,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   newBtn: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -354,7 +359,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   startLiveBtn: {
-    flex: 1.3,
+    flex: 1.2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

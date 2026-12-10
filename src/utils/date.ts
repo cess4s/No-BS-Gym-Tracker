@@ -1,34 +1,34 @@
-const TURKISH_MONTHS = [
-  'Oca',
-  'Şub',
+const MONTHS_SHORT = [
+  'Jan',
+  'Feb',
   'Mar',
-  'Nis',
+  'Apr',
   'May',
-  'Haz',
-  'Tem',
-  'Ağu',
-  'Eyl',
-  'Eki',
-  'Kas',
-  'Ara',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
-const TURKISH_MONTHS_FULL = [
-  'Ocak',
-  'Şubat',
-  'Mart',
-  'Nisan',
-  'Mayıs',
-  'Haziran',
-  'Temmuz',
-  'Ağustos',
-  'Eylül',
-  'Ekim',
-  'Kasım',
-  'Aralık',
+const MONTHS_FULL = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
-const TURKISH_DAYS_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function toISODate(date: Date): string {
   const y = date.getFullYear();
@@ -68,26 +68,28 @@ export function isValidISODate(iso: string): boolean {
   return parseISODate(iso) !== null;
 }
 
-export function formatTurkishDate(iso: string, includeYear = true): string {
+export function formatDisplayDate(iso: string, includeYear = true): string {
   const d = parseISODate(iso);
   if (!d) return iso;
   const today = getTodayISO();
   const yesterday = shiftDateISO(today, -1);
-  if (iso === today) return `Bugün • ${d.getDate()} ${TURKISH_MONTHS[d.getMonth()]}`;
-  if (iso === yesterday) return `Dün • ${d.getDate()} ${TURKISH_MONTHS[d.getMonth()]}`;
-  const dayName = TURKISH_DAYS_SHORT[d.getDay()];
-  const base = `${d.getDate()} ${TURKISH_MONTHS[d.getMonth()]} ${dayName}`;
-  return includeYear ? `${d.getDate()} ${TURKISH_MONTHS[d.getMonth()]} ${d.getFullYear()} (${dayName})` : base;
+  if (iso === today) return `Today • ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
+  if (iso === yesterday) return `Yesterday • ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
+  const dayName = DAYS_SHORT[d.getDay()];
+  const base = `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()} (${dayName})`;
+  return includeYear
+    ? `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} (${dayName})`
+    : base;
 }
 
 export function formatShortDate(iso: string): string {
   const d = parseISODate(iso);
   if (!d) return iso;
-  return `${d.getDate()} ${TURKISH_MONTHS[d.getMonth()]}`;
+  return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
 }
 
-export function getTurkishMonthYear(year: number, monthIndex: number): string {
-  return `${TURKISH_MONTHS_FULL[monthIndex]} ${year}`;
+export function getMonthYearLabel(year: number, monthIndex: number): string {
+  return `${MONTHS_FULL[monthIndex]} ${year}`;
 }
 
 export function formatRestTime(totalSeconds: number): string {

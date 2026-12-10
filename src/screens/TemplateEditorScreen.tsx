@@ -47,7 +47,6 @@ export const TemplateEditorScreen: React.FC = () => {
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState('');
 
-  // Quick new exercise inside picker
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [quickName, setQuickName] = useState('');
   const [quickMuscle, setQuickMuscle] = useState<string>(MUSCLE_GROUPS[0]);
@@ -63,8 +62,8 @@ export const TemplateEditorScreen: React.FC = () => {
           tpl.exercises.map((te, idx) => ({
             key: `${te.exercise_id}-${idx}-${Date.now()}`,
             exercise_id: te.exercise_id,
-            exercise_name: te.exercise_name ?? 'Egzersiz',
-            muscle_group: te.muscle_group ?? 'Diğer',
+            exercise_name: te.exercise_name ?? 'Exercise',
+            muscle_group: te.muscle_group ?? 'Other',
             default_sets: te.default_sets || 3,
           }))
         );
@@ -74,7 +73,7 @@ export const TemplateEditorScreen: React.FC = () => {
 
   useEffect(() => {
     navigation.setOptions({
-      title: templateId ? 'Workout Düzenle' : 'Yeni Workout',
+      title: templateId ? 'Edit Workout' : 'New Workout',
     });
   }, [navigation, templateId]);
 
@@ -118,7 +117,7 @@ export const TemplateEditorScreen: React.FC = () => {
 
   const handleQuickCreateExercise = () => {
     if (!quickName.trim()) {
-      Alert.alert('Eksik Bilgi', 'Egzersiz adı girmelisin.');
+      Alert.alert('Missing Info', 'Please enter an exercise name.');
       return;
     }
     const newId = createExercise(quickName.trim(), quickMuscle);
@@ -134,11 +133,11 @@ export const TemplateEditorScreen: React.FC = () => {
 
   const handleSave = () => {
     if (!name.trim()) {
-      Alert.alert('Eksik Bilgi', 'Workout için bir isim girmelisin.');
+      Alert.alert('Missing Info', 'Please enter a workout name.');
       return;
     }
     if (items.length === 0) {
-      Alert.alert('Egzersiz Yok', 'En az 1 egzersiz eklemelisin.');
+      Alert.alert('No Exercises', 'Add at least 1 exercise.');
       return;
     }
 
@@ -163,29 +162,29 @@ export const TemplateEditorScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Text style={styles.label}>Workout Adı</Text>
+        <Text style={styles.label}>Workout Name</Text>
         <TextInput
           style={styles.input}
-          placeholder="Örn: Push Day, Üst Vücut A..."
+          placeholder="e.g. Push Day, Upper Body A..."
           placeholderTextColor={COLORS.textMuted}
           value={name}
           onChangeText={setName}
         />
 
-        <Text style={styles.label}>Not (İsteğe Bağlı)</Text>
+        <Text style={styles.label}>Notes (Optional)</Text>
         <TextInput
           style={styles.input}
-          placeholder="Örn: Ağır itiş günü"
+          placeholder="e.g. Heavy pressing day"
           placeholderTextColor={COLORS.textMuted}
           value={notes}
           onChangeText={setNotes}
         />
 
         <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.sectionTitle}>Egzersiz Sırası</Text>
+          <View style={styles.sectionTitleWrap}>
+            <Text style={styles.sectionTitle}>Exercise Order</Text>
             <Text style={styles.sectionHint}>
-              Antrenman başladığında tam bu sırayla ve varsayılan set sayısıyla açılır.
+              Workouts open in this exact order with your default set count.
             </Text>
           </View>
           <TouchableOpacity
@@ -196,14 +195,14 @@ export const TemplateEditorScreen: React.FC = () => {
             }}
           >
             <Ionicons name="add" size={18} color="#FFFFFF" />
-            <Text style={styles.addExText}>Ekle</Text>
+            <Text style={styles.addExText}>Add</Text>
           </TouchableOpacity>
         </View>
 
         {items.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyText}>
-              Henüz egzersiz eklemedin. Sağdaki "+ Ekle" butonuna bas.
+              No exercises added yet. Tap "+ Add" above to pick exercises.
             </Text>
           </View>
         ) : (
@@ -226,7 +225,7 @@ export const TemplateEditorScreen: React.FC = () => {
                   >
                     <Ionicons name="remove" size={14} color={COLORS.text} />
                   </TouchableOpacity>
-                  <Text style={styles.stepValue}>{item.default_sets} set</Text>
+                  <Text style={styles.stepValue}>{item.default_sets} sets</Text>
                   <TouchableOpacity
                     style={styles.stepBtn}
                     onPress={() => changeDefaultSets(idx, 1)}
@@ -270,7 +269,7 @@ export const TemplateEditorScreen: React.FC = () => {
       <View style={styles.footer}>
         <TouchableOpacity style={styles.saveBtn} onPress={handleSave} activeOpacity={0.85}>
           <Ionicons name="checkmark" size={20} color="#FFFFFF" />
-          <Text style={styles.saveBtnText}>Workout Şablonunu Kaydet</Text>
+          <Text style={styles.saveBtnText}>Save Workout Template</Text>
         </TouchableOpacity>
       </View>
 
@@ -283,7 +282,7 @@ export const TemplateEditorScreen: React.FC = () => {
         <Pressable style={styles.modalBackdrop} onPress={() => setPickerOpen(false)}>
           <Pressable style={styles.modalSheet} onPress={() => {}}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Egzersiz Seç</Text>
+              <Text style={styles.modalTitle}>Select Exercise</Text>
               <TouchableOpacity
                 style={styles.quickNewToggle}
                 onPress={() => setQuickCreateOpen((v) => !v)}
@@ -294,22 +293,22 @@ export const TemplateEditorScreen: React.FC = () => {
                   color={COLORS.primary}
                 />
                 <Text style={styles.quickNewToggleText}>
-                  {quickCreateOpen ? 'Listeye Dön' : 'Yeni Oluştur'}
+                  {quickCreateOpen ? 'Back to List' : 'Create New'}
                 </Text>
               </TouchableOpacity>
             </View>
 
             {quickCreateOpen ? (
               <View style={styles.quickCreateBox}>
-                <Text style={styles.label}>Egzersiz Adı</Text>
+                <Text style={styles.label}>Exercise Name</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="Örn: Cable Fly"
+                  placeholder="e.g. Cable Fly"
                   placeholderTextColor={COLORS.textMuted}
                   value={quickName}
                   onChangeText={setQuickName}
                 />
-                <Text style={styles.label}>Kas Grubu</Text>
+                <Text style={styles.label}>Muscle Group</Text>
                 <View style={styles.chipsWrap}>
                   {MUSCLE_GROUPS.map((mg) => (
                     <TouchableOpacity
@@ -335,14 +334,14 @@ export const TemplateEditorScreen: React.FC = () => {
                   style={styles.saveBtn}
                   onPress={handleQuickCreateExercise}
                 >
-                  <Text style={styles.saveBtnText}>Oluştur ve Ekle</Text>
+                  <Text style={styles.saveBtnText}>Create & Add</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <>
                 <TextInput
                   style={styles.searchInput}
-                  placeholder="Egzersiz veya kas grubu ara..."
+                  placeholder="Search exercise or muscle group..."
                   placeholderTextColor={COLORS.textMuted}
                   value={search}
                   onChangeText={setSearch}
@@ -407,6 +406,10 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     gap: 12,
   },
+  sectionTitleWrap: {
+    flex: 1,
+    flexShrink: 1,
+  },
   sectionTitle: {
     color: COLORS.text,
     fontSize: 17,
@@ -416,9 +419,9 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 12,
     marginTop: 2,
-    maxWidth: 240,
   },
   addExBtn: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -499,7 +502,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 12,
     fontWeight: '700',
-    minWidth: 34,
+    minWidth: 38,
     textAlign: 'center',
   },
   moveBtns: {

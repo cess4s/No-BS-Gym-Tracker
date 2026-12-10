@@ -30,7 +30,7 @@ export const ExercisesScreen: React.FC = () => {
   const navigation = useNavigation<TabNavProp>();
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState('');
-  const [selectedMuscle, setSelectedMuscle] = useState<string>('Tümü');
+  const [selectedMuscle, setSelectedMuscle] = useState<string>('All');
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -66,7 +66,7 @@ export const ExercisesScreen: React.FC = () => {
 
   const handleSave = () => {
     if (!formName.trim()) {
-      Alert.alert('Eksik Bilgi', 'Egzersiz adı girmelisin.');
+      Alert.alert('Missing Info', 'Please enter an exercise name.');
       return;
     }
     if (editingId) {
@@ -80,12 +80,12 @@ export const ExercisesScreen: React.FC = () => {
 
   const handleDelete = (ex: Exercise) => {
     Alert.alert(
-      'Egzersizi Sil',
-      `"${ex.name}" silinsin mi? Bu egzersize bağlı geçmiş set verileri de silinir.`,
+      'Delete Exercise',
+      `Delete "${ex.name}"? Past set logs for this exercise will also be deleted.`,
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Sil',
+          text: 'Delete',
           style: 'destructive',
           onPress: () => {
             deleteExercise(ex.id);
@@ -101,27 +101,27 @@ export const ExercisesScreen: React.FC = () => {
       .toLowerCase()
       .includes(search.trim().toLowerCase());
     const matchesMuscle =
-      selectedMuscle === 'Tümü' || ex.muscle_group === selectedMuscle;
+      selectedMuscle === 'All' || ex.muscle_group === selectedMuscle;
     return matchesSearch && matchesMuscle;
   });
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Egzersizler</Text>
-          <Text style={styles.subtitle}>{exercises.length} kayıtlı hareket</Text>
+        <View style={styles.titleWrap}>
+          <Text style={styles.title}>Exercises</Text>
+          <Text style={styles.subtitle}>{exercises.length} saved movements</Text>
         </View>
         <TouchableOpacity style={styles.addBtn} onPress={openCreate}>
           <Ionicons name="add" size={18} color="#FFFFFF" />
-          <Text style={styles.addBtnText}>Yeni Egzersiz</Text>
+          <Text style={styles.addBtnText}>New Exercise</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.filterArea}>
         <TextInput
           style={styles.searchInput}
-          placeholder="Egzersiz ara..."
+          placeholder="Search exercises..."
           placeholderTextColor={COLORS.textMuted}
           value={search}
           onChangeText={setSearch}
@@ -132,7 +132,7 @@ export const ExercisesScreen: React.FC = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}
         >
-          {['Tümü', ...MUSCLE_GROUPS].map((mg) => {
+          {['All', ...MUSCLE_GROUPS].map((mg) => {
             const active = selectedMuscle === mg;
             return (
               <TouchableOpacity
@@ -160,7 +160,7 @@ export const ExercisesScreen: React.FC = () => {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyText}>Eşleşen egzersiz bulunamadı.</Text>
+            <Text style={styles.emptyText}>No matching exercises found.</Text>
           </View>
         }
         renderItem={({ item }) => (
@@ -219,19 +219,19 @@ export const ExercisesScreen: React.FC = () => {
         >
           <Pressable style={styles.modalCard} onPress={() => {}}>
             <Text style={styles.modalTitle}>
-              {editingId ? 'Egzersizi Düzenle' : 'Yeni Egzersiz'}
+              {editingId ? 'Edit Exercise' : 'New Exercise'}
             </Text>
 
-            <Text style={styles.label}>Egzersiz Adı</Text>
+            <Text style={styles.label}>Exercise Name</Text>
             <TextInput
               style={styles.input}
-              placeholder="Örn: Barbell Squat"
+              placeholder="e.g. Barbell Squat"
               placeholderTextColor={COLORS.textMuted}
               value={formName}
               onChangeText={setFormName}
             />
 
-            <Text style={styles.label}>Kas Grubu</Text>
+            <Text style={styles.label}>Muscle Group</Text>
             <View style={styles.chipsWrap}>
               {MUSCLE_GROUPS.map((mg) => {
                 const active = formMuscle === mg;
@@ -251,10 +251,10 @@ export const ExercisesScreen: React.FC = () => {
               })}
             </View>
 
-            <Text style={styles.label}>Not (İsteğe Bağlı)</Text>
+            <Text style={styles.label}>Notes (Optional)</Text>
             <TextInput
               style={styles.input}
-              placeholder="Örn: Sehpa açısı 30°"
+              placeholder="e.g. 30° bench incline"
               placeholderTextColor={COLORS.textMuted}
               value={formNotes}
               onChangeText={setFormNotes}
@@ -265,10 +265,10 @@ export const ExercisesScreen: React.FC = () => {
                 style={styles.cancelBtn}
                 onPress={() => setModalOpen(false)}
               >
-                <Text style={styles.cancelText}>İptal</Text>
+                <Text style={styles.cancelText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                <Text style={styles.saveText}>Kaydet</Text>
+                <Text style={styles.saveText}>Save</Text>
               </TouchableOpacity>
             </View>
           </Pressable>
@@ -290,6 +290,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 10,
+    gap: 12,
+  },
+  titleWrap: {
+    flex: 1,
+    flexShrink: 1,
   },
   title: {
     color: COLORS.text,
@@ -302,6 +307,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   addBtn: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

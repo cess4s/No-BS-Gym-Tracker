@@ -50,9 +50,9 @@ export const RirSelector: React.FC<RirSelectorProps> = ({ value, onChange }) => 
       >
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => {}}>
-            <Text style={styles.sheetTitle}>Zorluk / RIR Seç</Text>
+            <Text style={styles.sheetTitle}>Select Effort / RIR</Text>
             <Text style={styles.sheetSubtitle}>
-              Setin sonunda kaç tekrar daha yapabilirdin?
+              How many more reps could you have done at the end of the set?
             </Text>
 
             <View style={styles.optionsList}>
@@ -107,14 +107,14 @@ export const RirSelector: React.FC<RirSelectorProps> = ({ value, onChange }) => 
                     setOpen(false);
                   }}
                 >
-                  <Text style={styles.clearText}>Temizle</Text>
+                  <Text style={styles.clearText}>Clear</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
                 style={styles.closeBtn}
                 onPress={() => setOpen(false)}
               >
-                <Text style={styles.closeText}>Kapat</Text>
+                <Text style={styles.closeText}>Close</Text>
               </TouchableOpacity>
             </View>
           </Pressable>

@@ -161,7 +161,7 @@ export function startSessionFromTemplate(
   const db = getDb();
   const template = getTemplateById(templateId);
   if (!template) {
-    throw new Error('Workout şablonu bulunamadı.');
+    throw new Error('Workout template not found.');
   }
 
   let newSessionId = 0;
@@ -216,7 +216,7 @@ export function startEmptySession(
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [
       null,
-      name.trim() || 'Serbest Antrenman',
+      name.trim() || 'Free Workout',
       dateISO,
       isLive ? now : null,
       isLive ? null : now,
@@ -486,7 +486,7 @@ export function updateSessionMeta(
   const values: Array<string | number | null> = [];
   if (fields.name !== undefined) {
     updates.push('name = ?');
-    values.push(fields.name.trim() || 'Antrenman');
+    values.push(fields.name.trim() || 'Workout');
   }
   if (fields.date !== undefined) {
     updates.push('date = ?');

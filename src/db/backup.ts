@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { getDb } from './database';
+import { normalizeMuscleGroup } from '../theme/colors';
 import {
   BackupPayload,
   Exercise,
@@ -50,7 +51,7 @@ export async function exportBackupToJson(): Promise<{
   const fileName = `gymtracker-backup-${getTodayISO()}.json`;
   const baseDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
   if (!baseDir) {
-    throw new Error('Dosya dizinine erişilemedi.');
+    throw new Error('Could not access device storage.');
   }
   const fileUri = `${baseDir}${fileName}`;
   await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(payload, null, 2), {
@@ -61,7 +62,7 @@ export async function exportBackupToJson(): Promise<{
   if (canShare) {
     await Sharing.shareAsync(fileUri, {
       mimeType: 'application/json',
-      dialogTitle: 'GymTracker Yedeğini Kaydet / Paylaş',
+      dialogTitle: 'Save / Share GymTracker Backup',
       UTI: 'public.json',
     });
   }
@@ -115,7 +116,13 @@ export function restoreBackupPayload(payload: BackupPayload): {
     for (const ex of data.exercises) {
       db.runSync(
         'INSERT INTO exercises (id, name, muscle_group, notes, created_at) VALUES (?, ?, ?, ?, ?)',
-        [ex.id, ex.name, ex.muscle_group, ex.notes ?? null, ex.created_at]
+        [
+          ex.id,
+          ex.name,
+          normalizeMuscleGroup(ex.muscle_group),
+          ex.notes ?? null,
+          ex.created_at,
+        ]
       );
     }
 
@@ -202,11 +209,11 @@ export async function pickAndImportBackupFromJson(): Promise<{
   try {
     parsed = JSON.parse(content);
   } catch {
-    throw new Error('Seçilen dosya geçerli bir JSON dosyası değil.');
+    throw new Error('Selected file is not valid JSON.');
   }
 
   if (!validateBackupPayload(parsed)) {
-    throw new Error('Yedek dosyası formatı GymTracker ile uyumlu değil.');
+    throw new Error('Backup file format is not compatible with No BS GymTracker.');
   }
 
   const counts = restoreBackupPayload(parsed);

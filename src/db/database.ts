@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { LEGACY_MUSCLE_MAP } from '../theme/colors';
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let initialized = false;
@@ -11,14 +12,14 @@ export function getDb(): SQLite.SQLiteDatabase {
 }
 
 const STARTER_EXERCISES: Array<{ name: string; muscle_group: string }> = [
-  { name: 'Bench Press', muscle_group: 'Göğüs' },
-  { name: 'Incline Dumbbell Press', muscle_group: 'Göğüs' },
-  { name: 'Lat Pulldown', muscle_group: 'Sırt' },
-  { name: 'Barbell Row', muscle_group: 'Sırt' },
-  { name: 'Squat', muscle_group: 'Bacak' },
-  { name: 'Romanian Deadlift', muscle_group: 'Bacak' },
-  { name: 'Overhead Press', muscle_group: 'Omuz' },
-  { name: 'Lateral Raise', muscle_group: 'Omuz' },
+  { name: 'Bench Press', muscle_group: 'Chest' },
+  { name: 'Incline Dumbbell Press', muscle_group: 'Chest' },
+  { name: 'Lat Pulldown', muscle_group: 'Back' },
+  { name: 'Barbell Row', muscle_group: 'Back' },
+  { name: 'Squat', muscle_group: 'Legs' },
+  { name: 'Romanian Deadlift', muscle_group: 'Legs' },
+  { name: 'Overhead Press', muscle_group: 'Shoulders' },
+  { name: 'Lateral Raise', muscle_group: 'Shoulders' },
   { name: 'Barbell Curl', muscle_group: 'Biceps' },
   { name: 'Triceps Pushdown', muscle_group: 'Triceps' },
 ];
@@ -97,12 +98,21 @@ export function initDatabase(): void {
       ON workout_sets(session_exercise_id, set_number);
   `);
 
-  const exCount = db.getFirstSync<{ count: number }>(
-    'SELECT COUNT(*) as count FROM exercises'
-  )?.count ?? 0;
-  const sessCount = db.getFirstSync<{ count: number }>(
-    'SELECT COUNT(*) as count FROM workout_sessions'
-  )?.count ?? 0;
+  // Normalize any legacy Turkish muscle group labels in existing local databases
+  for (const [legacy, eng] of Object.entries(LEGACY_MUSCLE_MAP)) {
+    db.runSync('UPDATE exercises SET muscle_group = ? WHERE muscle_group = ?', [
+      eng,
+      legacy,
+    ]);
+  }
+
+  const exCount =
+    db.getFirstSync<{ count: number }>('SELECT COUNT(*) as count FROM exercises')
+      ?.count ?? 0;
+  const sessCount =
+    db.getFirstSync<{ count: number }>(
+      'SELECT COUNT(*) as count FROM workout_sessions'
+    )?.count ?? 0;
 
   if (exCount === 0 && sessCount === 0) {
     seedInitialData(db);
@@ -125,7 +135,11 @@ function seedInitialData(db: SQLite.SQLiteDatabase): void {
 
     const tplRes = db.runSync(
       'INSERT INTO workout_templates (name, notes, created_at) VALUES (?, ?, ?)',
-      ['Örnek: İtiş Günü', 'Başlangıç şablonu (istediğin gibi düzenleyebilirsin)', now]
+      [
+        'Example: Push Day',
+        'Starter template (edit or delete anytime)',
+        now,
+      ]
     );
     const tplId = tplRes.lastInsertRowId;
 

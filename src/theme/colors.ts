@@ -32,37 +32,37 @@ export interface RirOption {
 export const RIR_OPTIONS: RirOption[] = [
   {
     key: 'easy',
-    label: 'Kolay',
-    shortLabel: 'Kolay',
+    label: 'Easy',
+    shortLabel: 'Easy',
     rirRange: '4+ RIR',
-    description: '4 veya daha fazla tekrar cepte',
+    description: '4 or more reps left in the tank',
     color: '#22C55E',
     bg: 'rgba(34, 197, 94, 0.16)',
   },
   {
     key: 'medium',
-    label: 'Orta',
-    shortLabel: 'Orta',
+    label: 'Medium',
+    shortLabel: 'Medium',
     rirRange: '2-3 RIR',
-    description: '2-3 tekrar daha çıkabilirdi',
+    description: '2-3 reps left in reserve',
     color: '#F59E0B',
     bg: 'rgba(245, 158, 11, 0.16)',
   },
   {
     key: 'hard',
-    label: 'Zor',
-    shortLabel: 'Zor',
+    label: 'Hard',
+    shortLabel: 'Hard',
     rirRange: '1 RIR',
-    description: 'Sadece 1 tekrar kalmıştı',
+    description: 'Only 1 rep left in reserve',
     color: '#F97316',
     bg: 'rgba(249, 115, 22, 0.16)',
   },
   {
     key: 'failure',
-    label: 'Tükeniş',
-    shortLabel: 'Tükeniş',
+    label: 'Failure',
+    shortLabel: 'Failure',
     rirRange: '0 RIR',
-    description: 'Tam tükeniş / ekstra tekrar yok',
+    description: 'Reached failure / no reps left',
     color: '#EF4444',
     bg: 'rgba(239, 68, 68, 0.16)',
   },
@@ -76,12 +76,26 @@ export const RIR_MAP: Record<RirLevel, RirOption> = {
 };
 
 export const MUSCLE_GROUPS = [
-  'Göğüs',
-  'Sırt',
-  'Bacak',
-  'Omuz',
+  'Chest',
+  'Back',
+  'Legs',
+  'Shoulders',
   'Biceps',
   'Triceps',
-  'Karın',
-  'Diğer',
+  'Core',
+  'Other',
 ] as const;
+
+export const LEGACY_MUSCLE_MAP: Record<string, string> = {
+  'Göğüs': 'Chest',
+  'Sırt': 'Back',
+  'Bacak': 'Legs',
+  'Omuz': 'Shoulders',
+  'Karın': 'Core',
+  'Diğer': 'Other',
+};
+
+export function normalizeMuscleGroup(value: string): string {
+  const trimmed = value.trim();
+  return LEGACY_MUSCLE_MAP[trimmed] ?? (trimmed || 'Other');
+}

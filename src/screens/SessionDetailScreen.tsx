@@ -19,7 +19,7 @@ import { COLORS, RIR_MAP } from '../theme/colors';
 import { SessionDetail } from '../types/models';
 import { deleteSession, getSessionDetail } from '../db/repositories';
 import { RootStackParamList } from '../navigation/types';
-import { formatTurkishDate } from '../utils/date';
+import { formatDisplayDate } from '../utils/date';
 import { formatVolume, formatWeight } from '../utils/stats';
 
 type RouteProps = RouteProp<RootStackParamList, 'SessionDetail'>;
@@ -44,12 +44,12 @@ export const SessionDetailScreen: React.FC = () => {
 
   const handleDelete = () => {
     Alert.alert(
-      'Antrenmanı Sil',
-      'Bu antrenman kaydını silmek istediğine emin misin?',
+      'Delete Workout',
+      'Are you sure you want to delete this workout log?',
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Sil',
+          text: 'Delete',
           style: 'destructive',
           onPress: () => {
             deleteSession(sessionId);
@@ -63,7 +63,7 @@ export const SessionDetailScreen: React.FC = () => {
   if (!detail) {
     return (
       <View style={styles.container}>
-        <Text style={styles.emptyText}>Antrenman kaydı bulunamadı.</Text>
+        <Text style={styles.emptyText}>Workout log not found.</Text>
       </View>
     );
   }
@@ -86,22 +86,22 @@ export const SessionDetailScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.summaryCard}>
           <Text style={styles.dateText}>
-            {formatTurkishDate(detail.session.date)}
+            {formatDisplayDate(detail.session.date)}
           </Text>
           <Text style={styles.sessionTitle}>{detail.session.name}</Text>
 
           <View style={styles.kpiRow}>
             <View style={styles.kpiBox}>
               <Text style={styles.kpiVal}>{detail.exercises.length}</Text>
-              <Text style={styles.kpiLbl}>Egzersiz</Text>
+              <Text style={styles.kpiLbl}>Exercises</Text>
             </View>
             <View style={styles.kpiBox}>
               <Text style={styles.kpiVal}>{completedSets}</Text>
-              <Text style={styles.kpiLbl}>Tamamlanan Set</Text>
+              <Text style={styles.kpiLbl}>Completed Sets</Text>
             </View>
             <View style={styles.kpiBox}>
               <Text style={styles.kpiVal}>{formatVolume(totalVolume)}</Text>
-              <Text style={styles.kpiLbl}>Hacim</Text>
+              <Text style={styles.kpiLbl}>Volume</Text>
             </View>
           </View>
 
@@ -113,11 +113,11 @@ export const SessionDetailScreen: React.FC = () => {
               }
             >
               <Ionicons name="create-outline" size={16} color="#FFFFFF" />
-              <Text style={styles.editBtnText}>Düzenle</Text>
+              <Text style={styles.editBtnText}>Edit</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.deleteBtn} onPress={handleDelete}>
               <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
-              <Text style={styles.deleteBtnText}>Sil</Text>
+              <Text style={styles.deleteBtnText}>Delete</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -140,7 +140,7 @@ export const SessionDetailScreen: React.FC = () => {
                     <Text style={styles.setNum}>Set {s.set_number}</Text>
                     <Text style={styles.setData}>
                       {s.weight !== null ? `${formatWeight(s.weight)} kg` : '-'} ×{' '}
-                      {s.reps !== null ? `${s.reps} tekrar` : '-'}
+                      {s.reps !== null ? `${s.reps} reps` : '-'}
                     </Text>
 
                     {rir ? (

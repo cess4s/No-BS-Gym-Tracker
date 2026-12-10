@@ -36,7 +36,7 @@ import { RootStackParamList } from '../navigation/types';
 import { RirSelector } from '../components/RirSelector';
 import { RestTimerBar } from '../components/RestTimerBar';
 import { DatePickerModal } from '../components/DatePickerModal';
-import { formatElapsedTime, formatTurkishDate } from '../utils/date';
+import { formatDisplayDate, formatElapsedTime } from '../utils/date';
 import { formatWeight } from '../utils/stats';
 
 type RouteProps = RouteProp<RootStackParamList, 'ActiveWorkout'>;
@@ -133,7 +133,7 @@ const SetRow: React.FC<SetRowProps> = ({
         value={repsStr}
         onChangeText={handleRepsChange}
         keyboardType="number-pad"
-        placeholder="tekrar"
+        placeholder="reps"
         placeholderTextColor={COLORS.textMuted}
         selectTextOnFocus
       />
@@ -214,7 +214,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
           onPress={handleFinish}
           activeOpacity={0.8}
         >
-          <Text style={styles.headerSaveText}>Bitir</Text>
+          <Text style={styles.headerSaveText}>Finish</Text>
         </TouchableOpacity>
       ),
     });
@@ -259,12 +259,12 @@ export const ActiveWorkoutScreen: React.FC = () => {
 
   const handleRemoveExercise = (sessionExerciseId: number, exName: string) => {
     Alert.alert(
-      'Egzersizi Kaldır',
-      `"${exName}" egzersizini bu antrenmandan kaldırmak istiyor musun?`,
+      'Remove Exercise',
+      `Remove "${exName}" from this workout?`,
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Kaldır',
+          text: 'Remove',
           style: 'destructive',
           onPress: () => {
             removeExerciseFromSession(sessionExerciseId);
@@ -283,12 +283,12 @@ export const ActiveWorkoutScreen: React.FC = () => {
 
   const handleDiscard = () => {
     Alert.alert(
-      'Antrenmanı Sil',
-      'Bu antrenman kaydını tamamen silmek istiyor musun?',
+      'Delete Workout',
+      'Delete this workout log completely?',
       [
-        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Sil',
+          text: 'Delete',
           style: 'destructive',
           onPress: () => {
             setRestTriggerId(null);
@@ -303,7 +303,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
   if (!detail) {
     return (
       <View style={styles.container}>
-        <Text style={styles.loadingText}>Yükleniyor...</Text>
+        <Text style={styles.loadingText}>Loading...</Text>
       </View>
     );
   }
@@ -332,7 +332,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
         >
           <Ionicons name="calendar-outline" size={14} color={COLORS.primary} />
           <Text style={styles.datePillText}>
-            {formatTurkishDate(detail.session.date)}
+            {formatDisplayDate(detail.session.date)}
           </Text>
         </TouchableOpacity>
 
@@ -341,16 +341,16 @@ export const ActiveWorkoutScreen: React.FC = () => {
             <View style={styles.liveBadge}>
               <View style={styles.liveDot} />
               <Text style={styles.liveText}>
-                CANLI • {formatElapsedTime(elapsedSec)}
+                LIVE • {formatElapsedTime(elapsedSec)}
               </Text>
             </View>
           ) : (
             <View style={styles.pastBadge}>
-              <Text style={styles.pastBadgeText}>Tarih Girişi</Text>
+              <Text style={styles.pastBadgeText}>Date Log</Text>
             </View>
           )}
           <Text style={styles.progressText}>
-            {completedSets}/{totalSets} set
+            {completedSets}/{totalSets} sets
           </Text>
         </View>
       </View>
@@ -371,7 +371,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
             onEndEditing={(e) =>
               updateSessionMeta(sessionId, { name: e.nativeEvent.text })
             }
-            placeholder="Antrenman adı"
+            placeholder="Workout name"
             placeholderTextColor={COLORS.textMuted}
           />
           {isLive && (
@@ -388,7 +388,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
         {detail.exercises.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyText}>
-              Bu antrenmanda henüz egzersiz yok. Aşağıdan egzersiz ekleyebilirsin.
+              No exercises in this workout yet. Tap below to add exercises.
             </Text>
           </View>
         ) : (
@@ -438,7 +438,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
 
               {ex.previousSets.length > 0 && (
                 <Text style={styles.prevSummary}>
-                  Önceki:{' '}
+                  Previous:{' '}
                   {ex.previousSets
                     .map(
                       (ps) =>
@@ -453,7 +453,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
               <View style={styles.tableHeader}>
                 <Text style={[styles.colHeader, styles.colSet]}>SET</Text>
                 <Text style={[styles.colHeader, styles.colInput]}>KG</Text>
-                <Text style={[styles.colHeader, styles.colInput]}>TEKRAR</Text>
+                <Text style={[styles.colHeader, styles.colInput]}>REPS</Text>
                 <Text style={[styles.colHeader, styles.colRir]}>RIR</Text>
                 <Text style={[styles.colHeader, styles.colCheck]}>✓</Text>
                 <View style={styles.removeSetSpacer} />
@@ -487,7 +487,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
                 activeOpacity={0.75}
               >
                 <Ionicons name="add" size={16} color={COLORS.primary} />
-                <Text style={styles.addSetText}>Set Ekle</Text>
+                <Text style={styles.addSetText}>Add Set</Text>
               </TouchableOpacity>
             </View>
           ))
@@ -501,17 +501,17 @@ export const ActiveWorkoutScreen: React.FC = () => {
           }}
         >
           <Ionicons name="add-circle-outline" size={18} color={COLORS.primary} />
-          <Text style={styles.addExerciseText}>Antrenmana Egzersiz Ekle</Text>
+          <Text style={styles.addExerciseText}>Add Exercise to Workout</Text>
         </TouchableOpacity>
 
         <View style={styles.bottomActions}>
           <TouchableOpacity style={styles.finishBigBtn} onPress={handleFinish}>
             <Ionicons name="checkmark-done" size={18} color="#FFFFFF" />
-            <Text style={styles.finishBigText}>Antrenmanı Kaydet ve Bitir</Text>
+            <Text style={styles.finishBigText}>Save & Finish Workout</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.discardBtn} onPress={handleDiscard}>
-            <Text style={styles.discardText}>Antrenmanı Sil</Text>
+            <Text style={styles.discardText}>Delete Workout</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -527,7 +527,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
       <DatePickerModal
         visible={dateModalOpen}
         initialDate={detail.session.date}
-        title="Antrenman Tarihini Değiştir"
+        title="Change Workout Date"
         onSelect={(dateISO) => {
           updateSessionMeta(sessionId, { date: dateISO });
           loadDetail();
@@ -546,10 +546,10 @@ export const ActiveWorkoutScreen: React.FC = () => {
           onPress={() => setAddExModalOpen(false)}
         >
           <Pressable style={styles.modalSheet} onPress={() => {}}>
-            <Text style={styles.modalTitle}>Egzersiz Ekle</Text>
+            <Text style={styles.modalTitle}>Add Exercise</Text>
             <TextInput
               style={styles.searchInput}
-              placeholder="Ara..."
+              placeholder="Search..."
               placeholderTextColor={COLORS.textMuted}
               value={exSearch}
               onChangeText={setExSearch}

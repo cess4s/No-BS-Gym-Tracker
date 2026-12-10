@@ -67,22 +67,22 @@ function MainTabs() {
         <Tab.Screen
           name="WorkoutsTab"
           component={WorkoutsScreen}
-          options={{ title: 'Antrenman' }}
+          options={{ title: 'Workouts' }}
         />
         <Tab.Screen
           name="ExercisesTab"
           component={ExercisesScreen}
-          options={{ title: 'Egzersizler' }}
+          options={{ title: 'Exercises' }}
         />
         <Tab.Screen
           name="HistoryTab"
           component={HistoryScreen}
-          options={{ title: 'Geçmiş' }}
+          options={{ title: 'History' }}
         />
         <Tab.Screen
           name="StatsTab"
           component={StatsScreen}
-          options={{ title: 'İstatistik' }}
+          options={{ title: 'Stats' }}
         />
       </Tab.Navigator>
     </SafeAreaView>
@@ -126,17 +126,17 @@ export default function App() {
           <Stack.Screen
             name="TemplateEditor"
             component={TemplateEditorScreen}
-            options={{ title: 'Workout Şablonu' }}
+            options={{ title: 'Workout Template' }}
           />
           <Stack.Screen
             name="ActiveWorkout"
             component={ActiveWorkoutScreen}
-            options={{ title: 'Antrenman' }}
+            options={{ title: 'Workout' }}
           />
           <Stack.Screen
             name="SessionDetail"
             component={SessionDetailScreen}
-            options={{ title: 'Antrenman Detayı' }}
+            options={{ title: 'Session Details' }}
           />
         </Stack.Navigator>
       </NavigationContainer>

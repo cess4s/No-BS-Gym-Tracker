@@ -136,7 +136,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
           />
           <View>
             <Text style={styles.label}>
-              {finished ? 'Dinlenme Tamamlandı!' : 'Dinlenme Süresi'}
+              {finished ? 'Rest Complete!' : 'Rest Timer'}
             </Text>
             <Text style={[styles.timeText, finished && styles.timeFinished]}>
               {formatRestTime(remainingSec)}
@@ -150,7 +150,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
             onPress={() => adjustTime(-30)}
             activeOpacity={0.75}
           >
-            <Text style={styles.adjustText}>-30sn</Text>
+            <Text style={styles.adjustText}>-30s</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -158,7 +158,7 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
             onPress={() => adjustTime(30)}
             activeOpacity={0.75}
           >
-            <Text style={[styles.adjustText, styles.addText]}>+30sn</Text>
+            <Text style={[styles.adjustText, styles.addText]}>+30s</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
