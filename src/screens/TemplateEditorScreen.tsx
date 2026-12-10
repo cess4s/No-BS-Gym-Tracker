@@ -1,0 +1,645 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, MUSCLE_GROUPS } from '../theme/colors';
+import { Exercise } from '../types/models';
+import {
+  createExercise,
+  getAllExercises,
+  getTemplateById,
+  saveTemplate,
+} from '../db/repositories';
+import { RootStackParamList } from '../navigation/types';
+
+type RouteProps = RouteProp<RootStackParamList, 'TemplateEditor'>;
+type NavProp = NativeStackNavigationProp<RootStackParamList>;
+
+interface DraftItem {
+  key: string;
+  exercise_id: number;
+  exercise_name: string;
+  muscle_group: string;
+  default_sets: number;
+}
+
+export const TemplateEditorScreen: React.FC = () => {
+  const navigation = useNavigation<NavProp>();
+  const route = useRoute<RouteProps>();
+  const templateId = route.params?.templateId;
+
+  const [name, setName] = useState('');
+  const [notes, setNotes] = useState('');
+  const [items, setItems] = useState<DraftItem[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [allExercises, setAllExercises] = useState<Exercise[]>([]);
+  const [search, setSearch] = useState('');
+
+  // Quick new exercise inside picker
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickName, setQuickName] = useState('');
+  const [quickMuscle, setQuickMuscle] = useState<string>(MUSCLE_GROUPS[0]);
+
+  useEffect(() => {
+    setAllExercises(getAllExercises());
+    if (templateId) {
+      const tpl = getTemplateById(templateId);
+      if (tpl) {
+        setName(tpl.name);
+        setNotes(tpl.notes ?? '');
+        setItems(
+          tpl.exercises.map((te, idx) => ({
+            key: `${te.exercise_id}-${idx}-${Date.now()}`,
+            exercise_id: te.exercise_id,
+            exercise_name: te.exercise_name ?? 'Egzersiz',
+            muscle_group: te.muscle_group ?? 'Diğer',
+            default_sets: te.default_sets || 3,
+          }))
+        );
+      }
+    }
+  }, [templateId]);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: templateId ? 'Workout Düzenle' : 'Yeni Workout',
+    });
+  }, [navigation, templateId]);
+
+  const moveItem = (index: number, direction: 'up' | 'down') => {
+    const target = direction === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= items.length) return;
+    const next = [...items];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    setItems(next);
+  };
+
+  const changeDefaultSets = (index: number, delta: number) => {
+    setItems((prev) =>
+      prev.map((item, idx) =>
+        idx === index
+          ? { ...item, default_sets: Math.max(1, Math.min(20, item.default_sets + delta)) }
+          : item
+      )
+    );
+  };
+
+  const removeItem = (index: number) => {
+    setItems((prev) => prev.filter((_, idx) => idx !== index));
+  };
+
+  const addExercise = (ex: Exercise) => {
+    setItems((prev) => [
+      ...prev,
+      {
+        key: `${ex.id}-${Date.now()}-${Math.random()}`,
+        exercise_id: ex.id,
+        exercise_name: ex.name,
+        muscle_group: ex.muscle_group,
+        default_sets: 3,
+      },
+    ]);
+    setPickerOpen(false);
+    setSearch('');
+  };
+
+  const handleQuickCreateExercise = () => {
+    if (!quickName.trim()) {
+      Alert.alert('Eksik Bilgi', 'Egzersiz adı girmelisin.');
+      return;
+    }
+    const newId = createExercise(quickName.trim(), quickMuscle);
+    const updated = getAllExercises();
+    setAllExercises(updated);
+    const created = updated.find((e) => e.id === newId);
+    if (created) {
+      addExercise(created);
+    }
+    setQuickName('');
+    setQuickCreateOpen(false);
+  };
+
+  const handleSave = () => {
+    if (!name.trim()) {
+      Alert.alert('Eksik Bilgi', 'Workout için bir isim girmelisin.');
+      return;
+    }
+    if (items.length === 0) {
+      Alert.alert('Egzersiz Yok', 'En az 1 egzersiz eklemelisin.');
+      return;
+    }
+
+    saveTemplate({
+      id: templateId,
+      name: name.trim(),
+      notes: notes.trim() || null,
+      items: items.map((item) => ({
+        exercise_id: item.exercise_id,
+        default_sets: item.default_sets,
+      })),
+    });
+    navigation.goBack();
+  };
+
+  const filteredExercises = allExercises.filter(
+    (ex) =>
+      ex.name.toLowerCase().includes(search.toLowerCase()) ||
+      ex.muscle_group.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={styles.label}>Workout Adı</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Örn: Push Day, Üst Vücut A..."
+          placeholderTextColor={COLORS.textMuted}
+          value={name}
+          onChangeText={setName}
+        />
+
+        <Text style={styles.label}>Not (İsteğe Bağlı)</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Örn: Ağır itiş günü"
+          placeholderTextColor={COLORS.textMuted}
+          value={notes}
+          onChangeText={setNotes}
+        />
+
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Egzersiz Sırası</Text>
+            <Text style={styles.sectionHint}>
+              Antrenman başladığında tam bu sırayla ve varsayılan set sayısıyla açılır.
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.addExBtn}
+            onPress={() => {
+              setAllExercises(getAllExercises());
+              setPickerOpen(true);
+            }}
+          >
+            <Ionicons name="add" size={18} color="#FFFFFF" />
+            <Text style={styles.addExText}>Ekle</Text>
+          </TouchableOpacity>
+        </View>
+
+        {items.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>
+              Henüz egzersiz eklemedin. Sağdaki "+ Ekle" butonuna bas.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.itemsList}>
+            {items.map((item, idx) => (
+              <View key={item.key} style={styles.itemCard}>
+                <View style={styles.orderBadge}>
+                  <Text style={styles.orderBadgeText}>{idx + 1}</Text>
+                </View>
+
+                <View style={styles.itemInfo}>
+                  <Text style={styles.itemName}>{item.exercise_name}</Text>
+                  <Text style={styles.itemMuscle}>{item.muscle_group}</Text>
+                </View>
+
+                <View style={styles.stepper}>
+                  <TouchableOpacity
+                    style={styles.stepBtn}
+                    onPress={() => changeDefaultSets(idx, -1)}
+                  >
+                    <Ionicons name="remove" size={14} color={COLORS.text} />
+                  </TouchableOpacity>
+                  <Text style={styles.stepValue}>{item.default_sets} set</Text>
+                  <TouchableOpacity
+                    style={styles.stepBtn}
+                    onPress={() => changeDefaultSets(idx, 1)}
+                  >
+                    <Ionicons name="add" size={14} color={COLORS.text} />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.moveBtns}>
+                  <TouchableOpacity
+                    style={[styles.moveBtn, idx === 0 && styles.moveBtnDisabled]}
+                    disabled={idx === 0}
+                    onPress={() => moveItem(idx, 'up')}
+                  >
+                    <Ionicons name="chevron-up" size={16} color={COLORS.text} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.moveBtn,
+                      idx === items.length - 1 && styles.moveBtnDisabled,
+                    ]}
+                    disabled={idx === items.length - 1}
+                    onPress={() => moveItem(idx, 'down')}
+                  >
+                    <Ionicons name="chevron-down" size={16} color={COLORS.text} />
+                  </TouchableOpacity>
+                </View>
+
+                <TouchableOpacity
+                  style={styles.deleteBtn}
+                  onPress={() => removeItem(idx)}
+                >
+                  <Ionicons name="close" size={18} color={COLORS.danger} />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <TouchableOpacity style={styles.saveBtn} onPress={handleSave} activeOpacity={0.85}>
+          <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+          <Text style={styles.saveBtnText}>Workout Şablonunu Kaydet</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Modal
+        visible={pickerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPickerOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setPickerOpen(false)}>
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Egzersiz Seç</Text>
+              <TouchableOpacity
+                style={styles.quickNewToggle}
+                onPress={() => setQuickCreateOpen((v) => !v)}
+              >
+                <Ionicons
+                  name={quickCreateOpen ? 'list' : 'add-circle-outline'}
+                  size={16}
+                  color={COLORS.primary}
+                />
+                <Text style={styles.quickNewToggleText}>
+                  {quickCreateOpen ? 'Listeye Dön' : 'Yeni Oluştur'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {quickCreateOpen ? (
+              <View style={styles.quickCreateBox}>
+                <Text style={styles.label}>Egzersiz Adı</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Örn: Cable Fly"
+                  placeholderTextColor={COLORS.textMuted}
+                  value={quickName}
+                  onChangeText={setQuickName}
+                />
+                <Text style={styles.label}>Kas Grubu</Text>
+                <View style={styles.chipsWrap}>
+                  {MUSCLE_GROUPS.map((mg) => (
+                    <TouchableOpacity
+                      key={mg}
+                      style={[
+                        styles.chip,
+                        quickMuscle === mg && styles.chipActive,
+                      ]}
+                      onPress={() => setQuickMuscle(mg)}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          quickMuscle === mg && styles.chipTextActive,
+                        ]}
+                      >
+                        {mg}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TouchableOpacity
+                  style={styles.saveBtn}
+                  onPress={handleQuickCreateExercise}
+                >
+                  <Text style={styles.saveBtnText}>Oluştur ve Ekle</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <>
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Egzersiz veya kas grubu ara..."
+                  placeholderTextColor={COLORS.textMuted}
+                  value={search}
+                  onChangeText={setSearch}
+                />
+                <FlatList
+                  data={filteredExercises}
+                  keyExtractor={(item) => String(item.id)}
+                  style={styles.pickerList}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={styles.pickerRow}
+                      onPress={() => addExercise(item)}
+                    >
+                      <View>
+                        <Text style={styles.pickerName}>{item.name}</Text>
+                        <Text style={styles.pickerMuscle}>{item.muscle_group}</Text>
+                      </View>
+                      <Ionicons name="add-circle" size={22} color={COLORS.primary} />
+                    </TouchableOpacity>
+                  )}
+                />
+              </>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 100,
+  },
+  label: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+    marginTop: 10,
+  },
+  input: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    color: COLORS.text,
+    fontSize: 15,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 22,
+    marginBottom: 12,
+    gap: 12,
+  },
+  sectionTitle: {
+    color: COLORS.text,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  sectionHint: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginTop: 2,
+    maxWidth: 240,
+  },
+  addExBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  addExText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  emptyBox: {
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 22,
+    alignItems: 'center',
+  },
+  emptyText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  itemsList: {
+    gap: 10,
+  },
+  itemCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 10,
+    gap: 8,
+  },
+  orderBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orderBadgeText: {
+    color: COLORS.primary,
+    fontWeight: '800',
+    fontSize: 12,
+  },
+  itemInfo: {
+    flex: 1,
+  },
+  itemName: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  itemMuscle: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    gap: 6,
+  },
+  stepBtn: {
+    padding: 4,
+  },
+  stepValue: {
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '700',
+    minWidth: 34,
+    textAlign: 'center',
+  },
+  moveBtns: {
+    flexDirection: 'column',
+    gap: 2,
+  },
+  moveBtn: {
+    backgroundColor: COLORS.surface,
+    padding: 3,
+    borderRadius: 6,
+  },
+  moveBtnDisabled: {
+    opacity: 0.3,
+  },
+  deleteBtn: {
+    padding: 4,
+  },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: COLORS.bg,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    padding: 14,
+  },
+  saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 13,
+    borderRadius: 12,
+  },
+  saveBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: COLORS.card,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderTopWidth: 1,
+    borderColor: COLORS.border,
+    padding: 16,
+    maxHeight: '82%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  modalTitle: {
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  quickNewToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  quickNewToggleText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  searchInput: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: COLORS.text,
+    marginBottom: 10,
+  },
+  pickerList: {
+    maxHeight: 400,
+  },
+  pickerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  pickerName: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  pickerMuscle: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  quickCreateBox: {
+    gap: 8,
+    paddingBottom: 16,
+  },
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  chip: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  chipActive: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+  },
+  chipText: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  chipTextActive: {
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+});
