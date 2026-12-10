@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 1,
+  "app": "GymTracker",
+  "exportedAt": "2026-12-10T20:30:00.000Z",
+  "data": {
+    "exercises": [
+      {
+        "id": 1,
+        "name": "Incline Barbell / DB Press",
+        "muscle_group": "Göğüs",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 2,
+        "name": "Chest Press",
+        "muscle_group": "Göğüs",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 3,
+        "name": "Shoulder Press",
+        "muscle_group": "Omuz",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 4,
+        "name": "DB Lateral Raise",
+        "muscle_group": "Omuz",
+        "notes": "Hedef: 12-20 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 5,
+        "name": "Overhead Triceps Extension",
+        "muscle_group": "Triceps",
+        "notes": "Hedef: 10-15 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 6,
+        "name": "Lat Pulldown",
+        "muscle_group": "Sırt",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 7,
+        "name": "Cable Row",
+        "muscle_group": "Sırt",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 8,
+        "name": "Rear Delt Fly",
+        "muscle_group": "Omuz",
+        "notes": "Arka omuz • Hedef: 12-20 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 9,
+        "name": "Incline DB Curl",
+        "muscle_group": "Biceps",
+        "notes": "Hedef: 10-15 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 10,
+        "name": "Barbell Squat / Goblet Squat",
+        "muscle_group": "Bacak",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 11,
+        "name": "Romanian Deadlift",
+        "muscle_group": "Bacak",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 12,
+        "name": "Leg Press",
+        "muscle_group": "Bacak",
+        "notes": "Hedef: 8-10 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 13,
+        "name": "Leg Curl",
+        "muscle_group": "Bacak",
+        "notes": "Hedef: 10-12 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 14,
+        "name": "Leg Extension",
+        "muscle_group": "Bacak",
+        "notes": "Hedef: 10-15 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 15,
+        "name": "Calf Raise",
+        "muscle_group": "Bacak",
+        "notes": "Hedef: 12-15 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 16,
+        "name": "Triceps Pushdown",
+        "muscle_group": "Triceps",
+        "notes": "Hedef: 10-15 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 17,
+        "name": "Cable Curl",
+        "muscle_group": "Biceps",
+        "notes": "Hedef: 10-15 tekrar",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      }
+    ],
+    "workout_templates": [
+      {
+        "id": 4,
+        "name": "01 — PUSH",
+        "notes": "Göğüs · Omuz · Triceps",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 3,
+        "name": "02 — PULL",
+        "notes": "Sırt · Arka omuz · Biceps",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 2,
+        "name": "03 — LEGS",
+        "notes": "Ön bacak · Arka bacak · Kalça · Baldır",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      },
+      {
+        "id": 1,
+        "name": "04 — UPPER",
+        "notes": "Tüm üst vücut",
+        "created_at": "2026-12-10T20:30:00.000Z"
+      }
+    ],
+    "template_exercises": [
+      {
+        "id": 1,
+        "template_id": 4,
+        "exercise_id": 1,
+        "order_index": 0,
+        "default_sets": 3
+      },
+      {
+        "id": 2,
+        "template_id": 4,
+        "exercise_id": 2,
+        "order_index": 1,
+        "default_sets": 3
+      },
+      {
+        "id": 3,
+        "template_id": 4,
+        "exercise_id": 3,
+        "order_index": 2,
+        "default_sets": 3
+      },
+      {
+        "id": 4,
+        "template_id": 4,
+        "exercise_id": 4,
+        "order_index": 3,
+        "default_sets": 3
+      },
+      {
+        "id": 5,
+        "template_id": 4,
+        "exercise_id": 5,
+        "order_index": 4,
+        "default_sets": 3
+      },
+      {
+        "id": 6,
+        "template_id": 3,
+        "exercise_id": 6,
+        "order_index": 0,
+        "default_sets": 3
+      },
+      {
+        "id": 7,
+        "template_id": 3,
+        "exercise_id": 7,
+        "order_index": 1,
+        "default_sets": 3
+      },
+      {
+        "id": 8,
+        "template_id": 3,
+        "exercise_id": 8,
+        "order_index": 2,
+        "default_sets": 3
+      },
+      {
+        "id": 9,
+        "template_id": 3,
+        "exercise_id": 9,
+        "order_index": 3,
+        "default_sets": 3
+      },
+      {
+        "id": 10,
+        "template_id": 2,
+        "exercise_id": 10,
+        "order_index": 0,
+        "default_sets": 3
+      },
+      {
+        "id": 11,
+        "template_id": 2,
+        "exercise_id": 11,
+        "order_index": 1,
+        "default_sets": 3
+      },
+      {
+        "id": 12,
+        "template_id": 2,
+        "exercise_id": 12,
+        "order_index": 2,
+        "default_sets": 3
+      },
+      {
+        "id": 13,
+        "template_id": 2,
+        "exercise_id": 13,
+        "order_index": 3,
+        "default_sets": 3
+      },
+      {
+        "id": 14,
+        "template_id": 2,
+        "exercise_id": 14,
+        "order_index": 4,
+        "default_sets": 2
+      },
+      {
+        "id": 15,
+        "template_id": 2,
+        "exercise_id": 15,
+        "order_index": 5,
+        "default_sets": 3
+      },
+      {
+        "id": 16,
+        "template_id": 1,
+        "exercise_id": 1,
+        "order_index": 0,
+        "default_sets": 3
+      },
+      {
+        "id": 17,
+        "template_id": 1,
+        "exercise_id": 6,
+        "order_index": 1,
+        "default_sets": 3
+      },
+      {
+        "id": 18,
+        "template_id": 1,
+        "exercise_id": 7,
+        "order_index": 2,
+        "default_sets": 3
+      },
+      {
+        "id": 19,
+        "template_id": 1,
+        "exercise_id": 4,
+        "order_index": 3,
+        "default_sets": 3
+      },
+      {
+        "id": 20,
+        "template_id": 1,
+        "exercise_id": 16,
+        "order_index": 4,
+        "default_sets": 3
+      },
+      {
+        "id": 21,
+        "template_id": 1,
+        "exercise_id": 17,
+        "order_index": 5,
+        "default_sets": 3
+      }
+    ],
+    "workout_sessions": [],
+    "session_exercises": [],
+    "workout_sets": []
+  }
+}
