@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
@@ -29,15 +29,22 @@ import {
   getSessionDetail,
   moveSessionExercise,
   removeExerciseFromSession,
+  updateExerciseRestSeconds,
   updateSessionMeta,
   updateSet,
 } from '../db/repositories';
 import { RootStackParamList } from '../navigation/types';
 import { RirSelector } from '../components/RirSelector';
 import { RestTimerBar } from '../components/RestTimerBar';
+import { RestDurationPicker } from '../components/RestDurationPicker';
 import { DatePickerModal } from '../components/DatePickerModal';
-import { formatDisplayDate, formatElapsedTime } from '../utils/date';
+import {
+  formatDisplayDate,
+  formatElapsedTime,
+  formatRestTime,
+} from '../utils/date';
 import { formatWeight } from '../utils/stats';
+import { startRestTimer, stopRestTimer } from '../utils/notifications';
 
 type RouteProps = RouteProp<RootStackParamList, 'ActiveWorkout'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -45,6 +52,13 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 interface SetRowProps {
   set: WorkoutSet;
   prevHintText: string;
+  isWeightAutoFilled: boolean;
+  isRepsAutoFilled: boolean;
+  onFieldChange: (
+    setId: number,
+    field: 'weight' | 'reps',
+    value: number | null
+  ) => void;
   onUpdate: (
     setId: number,
     fields: {
@@ -62,6 +76,9 @@ interface SetRowProps {
 const SetRow: React.FC<SetRowProps> = ({
   set,
   prevHintText,
+  isWeightAutoFilled,
+  isRepsAutoFilled,
+  onFieldChange,
   onUpdate,
   onDelete,
   canDelete,
@@ -72,13 +89,31 @@ const SetRow: React.FC<SetRowProps> = ({
   const [repsStr, setRepsStr] = useState(
     set.reps !== null && set.reps !== undefined ? String(set.reps) : ''
   );
+  const [weightPlaceholder, setWeightPlaceholder] = useState(prevHintText || 'kg');
+  const [repsPlaceholder, setRepsPlaceholder] = useState('reps');
+
+  const weightFocusedRef = useRef(false);
+  const repsFocusedRef = useRef(false);
+  const savedWeightBeforeClearRef = useRef<string | null>(null);
+  const savedRepsBeforeClearRef = useRef<string | null>(null);
 
   useEffect(() => {
-    setWeightStr(
-      set.weight !== null && set.weight !== undefined ? String(set.weight) : ''
-    );
-    setRepsStr(set.reps !== null && set.reps !== undefined ? String(set.reps) : '');
-  }, [set.id, set.weight, set.reps]);
+    if (!weightFocusedRef.current) {
+      setWeightStr(
+        set.weight !== null && set.weight !== undefined ? String(set.weight) : ''
+      );
+      setWeightPlaceholder(prevHintText || 'kg');
+    }
+  }, [set.id, set.weight, prevHintText]);
+
+  useEffect(() => {
+    if (!repsFocusedRef.current) {
+      setRepsStr(
+        set.reps !== null && set.reps !== undefined ? String(set.reps) : ''
+      );
+      setRepsPlaceholder('reps');
+    }
+  }, [set.id, set.reps]);
 
   const parseNum = (txt: string): number | null => {
     const normalized = txt.replace(',', '.').trim();
@@ -87,25 +122,75 @@ const SetRow: React.FC<SetRowProps> = ({
     return Number.isFinite(val) && val >= 0 ? val : null;
   };
 
+  const handleWeightFocus = () => {
+    weightFocusedRef.current = true;
+    if (isWeightAutoFilled && weightStr.trim() !== '') {
+      savedWeightBeforeClearRef.current = weightStr;
+      setWeightPlaceholder(weightStr);
+      setWeightStr('');
+    } else {
+      savedWeightBeforeClearRef.current = null;
+    }
+  };
+
+  const handleWeightBlur = () => {
+    weightFocusedRef.current = false;
+    if (weightStr.trim() === '' && savedWeightBeforeClearRef.current !== null) {
+      setWeightStr(savedWeightBeforeClearRef.current);
+      setWeightPlaceholder(prevHintText || 'kg');
+    }
+    savedWeightBeforeClearRef.current = null;
+  };
+
   const handleWeightChange = (txt: string) => {
+    savedWeightBeforeClearRef.current = null;
     setWeightStr(txt);
-    onUpdate(set.id, { weight: parseNum(txt) });
+    onFieldChange(set.id, 'weight', parseNum(txt));
+  };
+
+  const handleRepsFocus = () => {
+    repsFocusedRef.current = true;
+    if (isRepsAutoFilled && repsStr.trim() !== '') {
+      savedRepsBeforeClearRef.current = repsStr;
+      setRepsPlaceholder(repsStr);
+      setRepsStr('');
+    } else {
+      savedRepsBeforeClearRef.current = null;
+    }
+  };
+
+  const handleRepsBlur = () => {
+    repsFocusedRef.current = false;
+    if (repsStr.trim() === '' && savedRepsBeforeClearRef.current !== null) {
+      setRepsStr(savedRepsBeforeClearRef.current);
+      setRepsPlaceholder('reps');
+    }
+    savedRepsBeforeClearRef.current = null;
   };
 
   const handleRepsChange = (txt: string) => {
+    savedRepsBeforeClearRef.current = null;
     setRepsStr(txt);
     const parsed = parseNum(txt);
-    onUpdate(set.id, { reps: parsed !== null ? Math.round(parsed) : null });
+    onFieldChange(set.id, 'reps', parsed !== null ? Math.round(parsed) : null);
   };
 
   const toggleCompleted = () => {
     const next = set.is_completed === 1 ? 0 : 1;
+    const finalWeightStr =
+      weightStr.trim() !== ''
+        ? weightStr
+        : savedWeightBeforeClearRef.current ?? '';
+    const finalRepsStr =
+      repsStr.trim() !== '' ? repsStr : savedRepsBeforeClearRef.current ?? '';
+    const parsedW = parseNum(finalWeightStr);
+    const parsedR = parseNum(finalRepsStr);
+
     onUpdate(
       set.id,
       {
-        weight: parseNum(weightStr),
-        reps:
-          parseNum(repsStr) !== null ? Math.round(parseNum(repsStr)!) : null,
+        weight: parsedW,
+        reps: parsedR !== null ? Math.round(parsedR) : null,
         is_completed: next,
       },
       next === 1
@@ -119,23 +204,33 @@ const SetRow: React.FC<SetRowProps> = ({
       <Text style={styles.setNum}>{set.set_number}</Text>
 
       <TextInput
-        style={[styles.numInput, completed && styles.numInputCompleted]}
+        style={[
+          styles.numInput,
+          isWeightAutoFilled && !completed && styles.numInputAutoFilled,
+          completed && styles.numInputCompleted,
+        ]}
         value={weightStr}
+        onFocus={handleWeightFocus}
+        onBlur={handleWeightBlur}
         onChangeText={handleWeightChange}
         keyboardType="decimal-pad"
-        placeholder={prevHintText || 'kg'}
+        placeholder={weightPlaceholder}
         placeholderTextColor={COLORS.textMuted}
-        selectTextOnFocus
       />
 
       <TextInput
-        style={[styles.numInput, completed && styles.numInputCompleted]}
+        style={[
+          styles.numInput,
+          isRepsAutoFilled && !completed && styles.numInputAutoFilled,
+          completed && styles.numInputCompleted,
+        ]}
         value={repsStr}
+        onFocus={handleRepsFocus}
+        onBlur={handleRepsBlur}
         onChangeText={handleRepsChange}
         keyboardType="number-pad"
-        placeholder="reps"
+        placeholder={repsPlaceholder}
         placeholderTextColor={COLORS.textMuted}
-        selectTextOnFocus
       />
 
       <RirSelector
@@ -175,12 +270,21 @@ export const ActiveWorkoutScreen: React.FC = () => {
   const { sessionId } = route.params;
 
   const [detail, setDetail] = useState<SessionDetail | null>(null);
-  const [restTriggerId, setRestTriggerId] = useState<number | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [dateModalOpen, setDateModalOpen] = useState(false);
   const [addExModalOpen, setAddExModalOpen] = useState(false);
   const [allExercises, setAllExercises] = useState<Exercise[]>([]);
   const [exSearch, setExSearch] = useState('');
+
+  // Quick rest duration editor modal for an exercise inside the workout
+  const [restModalEx, setRestModalEx] = useState<{
+    exerciseId: number;
+    name: string;
+    seconds: number;
+  } | null>(null);
+
+  // Tracks `${setId}:weight` or `${setId}:reps` that were cascaded automatically
+  const autoFilledKeysRef = useRef<Set<string>>(new Set());
 
   const loadDetail = useCallback(() => {
     const data = getSessionDetail(sessionId);
@@ -220,6 +324,43 @@ export const ActiveWorkoutScreen: React.FC = () => {
     });
   });
 
+  const handleSetFieldChange = (
+    setId: number,
+    field: 'weight' | 'reps',
+    value: number | null
+  ) => {
+    const editedKey = `${setId}:${field}`;
+    autoFilledKeysRef.current.delete(editedKey);
+
+    updateSet(setId, { [field]: value });
+
+    if (value !== null && detail) {
+      for (const ex of detail.exercises) {
+        const idx = ex.sets.findIndex((s) => s.id === setId);
+        if (idx === -1) continue;
+
+        for (let j = idx + 1; j < ex.sets.length; j++) {
+          const targetSet = ex.sets[j];
+          if (targetSet.is_completed === 1) continue;
+
+          const targetKey = `${targetSet.id}:${field}`;
+          const currentVal = targetSet[field];
+          if (
+            currentVal === null ||
+            currentVal === undefined ||
+            autoFilledKeysRef.current.has(targetKey)
+          ) {
+            updateSet(targetSet.id, { [field]: value });
+            autoFilledKeysRef.current.add(targetKey);
+          }
+        }
+        break;
+      }
+    }
+
+    loadDetail();
+  };
+
   const handleUpdateSet = (
     setId: number,
     fields: {
@@ -228,24 +369,35 @@ export const ActiveWorkoutScreen: React.FC = () => {
       rir_level?: RirLevel | null;
       is_completed?: number;
     },
-    justCompleted = false
+    justCompleted = false,
+    exerciseName?: string,
+    defaultRestSeconds = 120
   ) => {
+    if (fields.is_completed === 1) {
+      autoFilledKeysRef.current.delete(`${setId}:weight`);
+      autoFilledKeysRef.current.delete(`${setId}:reps`);
+    }
     updateSet(setId, fields);
+
     if (justCompleted) {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       if (isLive) {
-        setRestTriggerId(Date.now());
+        void startRestTimer(defaultRestSeconds, exerciseName ?? null);
       }
     }
     loadDetail();
   };
 
   const handleAddSet = (sessionExerciseId: number) => {
-    addSetToSessionExercise(sessionExerciseId);
+    const newSetId = addSetToSessionExercise(sessionExerciseId);
+    autoFilledKeysRef.current.add(`${newSetId}:weight`);
+    autoFilledKeysRef.current.add(`${newSetId}:reps`);
     loadDetail();
   };
 
   const handleDeleteSet = (setId: number) => {
+    autoFilledKeysRef.current.delete(`${setId}:weight`);
+    autoFilledKeysRef.current.delete(`${setId}:reps`);
     deleteSet(setId);
     loadDetail();
   };
@@ -277,7 +429,9 @@ export const ActiveWorkoutScreen: React.FC = () => {
 
   const handleFinish = () => {
     finishSession(sessionId);
-    setRestTriggerId(null);
+    if (isLive) {
+      void stopRestTimer();
+    }
     navigation.goBack();
   };
 
@@ -291,7 +445,9 @@ export const ActiveWorkoutScreen: React.FC = () => {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            setRestTriggerId(null);
+            if (isLive) {
+              void stopRestTimer();
+            }
             deleteSession(sessionId);
             navigation.goBack();
           },
@@ -377,7 +533,9 @@ export const ActiveWorkoutScreen: React.FC = () => {
           {isLive && (
             <TouchableOpacity
               style={styles.manualTimerBtn}
-              onPress={() => setRestTriggerId(Date.now())}
+              onPress={() => {
+                void startRestTimer(120, null);
+              }}
             >
               <Ionicons name="timer-outline" size={16} color={COLORS.primary} />
               <Text style={styles.manualTimerText}>2:00</Text>
@@ -392,105 +550,161 @@ export const ActiveWorkoutScreen: React.FC = () => {
             </Text>
           </View>
         ) : (
-          detail.exercises.map((ex, exIndex) => (
-            <View key={ex.id} style={styles.exerciseCard}>
-              <View style={styles.exHeader}>
-                <View style={styles.exTitleWrap}>
-                  <Text style={styles.exOrder}>#{exIndex + 1}</Text>
-                  <View style={styles.exNameBlock}>
-                    <Text style={styles.exName}>{ex.exercise_name}</Text>
-                    <Text style={styles.exMuscle}>{ex.muscle_group}</Text>
+          detail.exercises.map((ex, exIndex) => {
+            const restSec = ex.default_rest_seconds || 120;
+            return (
+              <View key={ex.id} style={styles.exerciseCard}>
+                <View style={styles.exHeader}>
+                  <View style={styles.exTitleWrap}>
+                    <Text style={styles.exOrder}>#{exIndex + 1}</Text>
+                    <View style={styles.exNameBlock}>
+                      <Text style={styles.exName}>{ex.exercise_name}</Text>
+                      <Text style={styles.exMuscle}>{ex.muscle_group}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.exActions}>
+                    <TouchableOpacity
+                      style={styles.restBadgeBtn}
+                      onPress={() =>
+                        setRestModalEx({
+                          exerciseId: ex.exercise_id,
+                          name: ex.exercise_name,
+                          seconds: restSec,
+                        })
+                      }
+                    >
+                      <Ionicons
+                        name="timer-outline"
+                        size={12}
+                        color={COLORS.primary}
+                      />
+                      <Text style={styles.restBadgeText}>
+                        {formatRestTime(restSec)}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.exActionBtn,
+                        exIndex === 0 && styles.disabledBtn,
+                      ]}
+                      disabled={exIndex === 0}
+                      onPress={() => {
+                        moveSessionExercise(sessionId, ex.id, 'up');
+                        loadDetail();
+                      }}
+                    >
+                      <Ionicons
+                        name="chevron-up"
+                        size={15}
+                        color={COLORS.textSecondary}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.exActionBtn,
+                        exIndex === detail.exercises.length - 1 &&
+                          styles.disabledBtn,
+                      ]}
+                      disabled={exIndex === detail.exercises.length - 1}
+                      onPress={() => {
+                        moveSessionExercise(sessionId, ex.id, 'down');
+                        loadDetail();
+                      }}
+                    >
+                      <Ionicons
+                        name="chevron-down"
+                        size={15}
+                        color={COLORS.textSecondary}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.exActionBtn}
+                      onPress={() =>
+                        handleRemoveExercise(ex.id, ex.exercise_name)
+                      }
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={15}
+                        color={COLORS.danger}
+                      />
+                    </TouchableOpacity>
                   </View>
                 </View>
 
-                <View style={styles.exActions}>
-                  <TouchableOpacity
-                    style={[styles.exActionBtn, exIndex === 0 && styles.disabledBtn]}
-                    disabled={exIndex === 0}
-                    onPress={() => {
-                      moveSessionExercise(sessionId, ex.id, 'up');
-                      loadDetail();
-                    }}
-                  >
-                    <Ionicons name="chevron-up" size={15} color={COLORS.textSecondary} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.exActionBtn,
-                      exIndex === detail.exercises.length - 1 && styles.disabledBtn,
-                    ]}
-                    disabled={exIndex === detail.exercises.length - 1}
-                    onPress={() => {
-                      moveSessionExercise(sessionId, ex.id, 'down');
-                      loadDetail();
-                    }}
-                  >
-                    <Ionicons name="chevron-down" size={15} color={COLORS.textSecondary} />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.exActionBtn}
-                    onPress={() => handleRemoveExercise(ex.id, ex.exercise_name)}
-                  >
-                    <Ionicons name="trash-outline" size={15} color={COLORS.danger} />
-                  </TouchableOpacity>
+                {ex.previousSets.length > 0 && (
+                  <Text style={styles.prevSummary}>
+                    Previous:{' '}
+                    {ex.previousSets
+                      .map(
+                        (ps) =>
+                          `${ps.weight !== null ? formatWeight(ps.weight) : '-'}kg×${
+                            ps.reps ?? '-'
+                          }`
+                      )
+                      .join('  •  ')}
+                  </Text>
+                )}
+
+                <View style={styles.tableHeader}>
+                  <Text style={[styles.colHeader, styles.colSet]}>SET</Text>
+                  <Text style={[styles.colHeader, styles.colInput]}>KG</Text>
+                  <Text style={[styles.colHeader, styles.colInput]}>REPS</Text>
+                  <Text style={[styles.colHeader, styles.colRir]}>RIR</Text>
+                  <Text style={[styles.colHeader, styles.colCheck]}>✓</Text>
+                  <View style={styles.removeSetSpacer} />
                 </View>
+
+                <View style={styles.setsList}>
+                  {ex.sets.map((s) => {
+                    const prevMatch = ex.previousSets.find(
+                      (p) => p.set_number === s.set_number
+                    );
+                    const prevHint =
+                      prevMatch?.weight !== null && prevMatch?.weight !== undefined
+                        ? `${formatWeight(prevMatch.weight)}`
+                        : '';
+                    return (
+                      <SetRow
+                        key={s.id}
+                        set={s}
+                        prevHintText={prevHint}
+                        isWeightAutoFilled={autoFilledKeysRef.current.has(
+                          `${s.id}:weight`
+                        )}
+                        isRepsAutoFilled={autoFilledKeysRef.current.has(
+                          `${s.id}:reps`
+                        )}
+                        onFieldChange={handleSetFieldChange}
+                        onUpdate={(setId, fields, justCompleted) =>
+                          handleUpdateSet(
+                            setId,
+                            fields,
+                            justCompleted,
+                            ex.exercise_name,
+                            restSec
+                          )
+                        }
+                        onDelete={handleDeleteSet}
+                        canDelete={ex.sets.length > 1}
+                      />
+                    );
+                  })}
+                </View>
+
+                <TouchableOpacity
+                  style={styles.addSetBtn}
+                  onPress={() => handleAddSet(ex.id)}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="add" size={16} color={COLORS.primary} />
+                  <Text style={styles.addSetText}>Add Set</Text>
+                </TouchableOpacity>
               </View>
-
-              {ex.previousSets.length > 0 && (
-                <Text style={styles.prevSummary}>
-                  Previous:{' '}
-                  {ex.previousSets
-                    .map(
-                      (ps) =>
-                        `${ps.weight !== null ? formatWeight(ps.weight) : '-'}kg×${
-                          ps.reps ?? '-'
-                        }`
-                    )
-                    .join('  •  ')}
-                </Text>
-              )}
-
-              <View style={styles.tableHeader}>
-                <Text style={[styles.colHeader, styles.colSet]}>SET</Text>
-                <Text style={[styles.colHeader, styles.colInput]}>KG</Text>
-                <Text style={[styles.colHeader, styles.colInput]}>REPS</Text>
-                <Text style={[styles.colHeader, styles.colRir]}>RIR</Text>
-                <Text style={[styles.colHeader, styles.colCheck]}>✓</Text>
-                <View style={styles.removeSetSpacer} />
-              </View>
-
-              <View style={styles.setsList}>
-                {ex.sets.map((s) => {
-                  const prevMatch = ex.previousSets.find(
-                    (p) => p.set_number === s.set_number
-                  );
-                  const prevHint =
-                    prevMatch?.weight !== null && prevMatch?.weight !== undefined
-                      ? `${formatWeight(prevMatch.weight)}`
-                      : '';
-                  return (
-                    <SetRow
-                      key={s.id}
-                      set={s}
-                      prevHintText={prevHint}
-                      onUpdate={handleUpdateSet}
-                      onDelete={handleDeleteSet}
-                      canDelete={ex.sets.length > 1}
-                    />
-                  );
-                })}
-              </View>
-
-              <TouchableOpacity
-                style={styles.addSetBtn}
-                onPress={() => handleAddSet(ex.id)}
-                activeOpacity={0.75}
-              >
-                <Ionicons name="add" size={16} color={COLORS.primary} />
-                <Text style={styles.addSetText}>Add Set</Text>
-              </TouchableOpacity>
-            </View>
-          ))
+            );
+          })
         )}
 
         <TouchableOpacity
@@ -516,13 +730,7 @@ export const ActiveWorkoutScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {isLive && (
-        <RestTimerBar
-          triggerId={restTriggerId}
-          defaultSeconds={120}
-          onDismiss={() => setRestTriggerId(null)}
-        />
-      )}
+      {isLive && <RestTimerBar />}
 
       <DatePickerModal
         visible={dateModalOpen}
@@ -534,6 +742,59 @@ export const ActiveWorkoutScreen: React.FC = () => {
         }}
         onClose={() => setDateModalOpen(false)}
       />
+
+      {/* Per-Exercise Rest Duration Modal */}
+      <Modal
+        visible={restModalEx !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRestModalEx(null)}
+      >
+        <Pressable
+          style={styles.centerModalBackdrop}
+          onPress={() => setRestModalEx(null)}
+        >
+          <Pressable style={styles.restModalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>Default Rest Time</Text>
+            <Text style={styles.restModalSub}>{restModalEx?.name}</Text>
+
+            {restModalEx && (
+              <RestDurationPicker
+                seconds={restModalEx.seconds}
+                onChange={(sec) =>
+                  setRestModalEx((prev) =>
+                    prev ? { ...prev, seconds: sec } : null
+                  )
+                }
+              />
+            )}
+
+            <View style={styles.restModalFooter}>
+              <TouchableOpacity
+                style={styles.cancelModalBtn}
+                onPress={() => setRestModalEx(null)}
+              >
+                <Text style={styles.cancelModalText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.saveModalBtn}
+                onPress={() => {
+                  if (restModalEx) {
+                    updateExerciseRestSeconds(
+                      restModalEx.exerciseId,
+                      restModalEx.seconds
+                    );
+                    loadDetail();
+                  }
+                  setRestModalEx(null);
+                }}
+              >
+                <Text style={styles.saveModalText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal
         visible={addExModalOpen}
@@ -730,12 +991,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 6,
   },
   exTitleWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     flex: 1,
+    flexShrink: 1,
   },
   exOrder: {
     color: COLORS.primary,
@@ -755,8 +1018,27 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   exActions: {
+    flexShrink: 0,
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
+  },
+  restBadgeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  restBadgeText: {
+    color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
   exActionBtn: {
     backgroundColor: COLORS.surface,
@@ -832,8 +1114,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
+  numInputAutoFilled: {
+    color: COLORS.textSecondary,
+    borderStyle: 'dashed',
+  },
   numInputCompleted: {
     borderColor: 'rgba(34, 197, 94, 0.45)',
+    borderStyle: 'solid',
   },
   checkBtn: {
     width: 36,
@@ -915,6 +1202,51 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
+  centerModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  restModalCard: {
+    backgroundColor: COLORS.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 18,
+    gap: 12,
+  },
+  restModalSub: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+    marginTop: -6,
+  },
+  restModalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 6,
+  },
+  cancelModalBtn: {
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  cancelModalText: {
+    color: COLORS.textSecondary,
+    fontWeight: '700',
+  },
+  saveModalBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  saveModalText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
@@ -932,7 +1264,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 18,
     fontWeight: '700',
-    marginBottom: 12,
+    marginBottom: 4,
   },
   searchInput: {
     backgroundColor: COLORS.surface,
@@ -942,6 +1274,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     color: COLORS.text,
+    marginTop: 8,
     marginBottom: 10,
   },
   pickerRow: {

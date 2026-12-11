@@ -115,12 +115,13 @@ export function restoreBackupPayload(payload: BackupPayload): {
 
     for (const ex of data.exercises) {
       db.runSync(
-        'INSERT INTO exercises (id, name, muscle_group, notes, created_at) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO exercises (id, name, muscle_group, notes, default_rest_seconds, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [
           ex.id,
           ex.name,
           normalizeMuscleGroup(ex.muscle_group),
           ex.notes ?? null,
+          ex.default_rest_seconds ?? 120,
           ex.created_at,
         ]
       );

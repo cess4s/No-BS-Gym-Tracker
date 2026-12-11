@@ -23,6 +23,7 @@ import {
   saveTemplate,
 } from '../db/repositories';
 import { RootStackParamList } from '../navigation/types';
+import { RestDurationPicker } from '../components/RestDurationPicker';
 
 type RouteProps = RouteProp<RootStackParamList, 'TemplateEditor'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -50,6 +51,7 @@ export const TemplateEditorScreen: React.FC = () => {
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [quickName, setQuickName] = useState('');
   const [quickMuscle, setQuickMuscle] = useState<string>(MUSCLE_GROUPS[0]);
+  const [quickRestSec, setQuickRestSec] = useState<number>(120);
 
   useEffect(() => {
     setAllExercises(getAllExercises());
@@ -120,7 +122,7 @@ export const TemplateEditorScreen: React.FC = () => {
       Alert.alert('Missing Info', 'Please enter an exercise name.');
       return;
     }
-    const newId = createExercise(quickName.trim(), quickMuscle);
+    const newId = createExercise(quickName.trim(), quickMuscle, null, quickRestSec);
     const updated = getAllExercises();
     setAllExercises(updated);
     const created = updated.find((e) => e.id === newId);
@@ -128,6 +130,7 @@ export const TemplateEditorScreen: React.FC = () => {
       addExercise(created);
     }
     setQuickName('');
+    setQuickRestSec(120);
     setQuickCreateOpen(false);
   };
 
@@ -330,6 +333,11 @@ export const TemplateEditorScreen: React.FC = () => {
                     </TouchableOpacity>
                   ))}
                 </View>
+                <Text style={styles.label}>Default Rest Time</Text>
+                <RestDurationPicker
+                  seconds={quickRestSec}
+                  onChange={setQuickRestSec}
+                />
                 <TouchableOpacity
                   style={styles.saveBtn}
                   onPress={handleQuickCreateExercise}

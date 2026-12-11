@@ -5,6 +5,7 @@ export interface Exercise {
   name: string;
   muscle_group: string;
   notes: string | null;
+  default_rest_seconds: number;
   created_at: string;
 }
 
@@ -54,6 +55,7 @@ export interface SessionExercise {
   order_index: number;
   exercise_name: string;
   muscle_group: string;
+  default_rest_seconds: number;
 }
 
 export interface WorkoutSet {
@@ -110,16 +112,30 @@ export interface ExerciseStatsSummary {
   rirDistribution: Record<RirLevel, number>;
 }
 
+export interface ActiveRestTimerState {
+  endTimeMs: number;
+  totalDurationSec: number;
+  exerciseName: string | null;
+  defaultSeconds: number;
+}
+
+export interface BackupExercise extends Omit<Exercise, 'default_rest_seconds'> {
+  default_rest_seconds?: number;
+}
+
 export interface BackupPayload {
   schemaVersion: 1;
   app: 'GymTracker';
   exportedAt: string;
   data: {
-    exercises: Exercise[];
+    exercises: BackupExercise[];
     workout_templates: WorkoutTemplate[];
     template_exercises: Omit<TemplateExercise, 'exercise_name' | 'muscle_group'>[];
     workout_sessions: WorkoutSession[];
-    session_exercises: Omit<SessionExercise, 'exercise_name' | 'muscle_group'>[];
+    session_exercises: Omit<
+      SessionExercise,
+      'exercise_name' | 'muscle_group' | 'default_rest_seconds'
+    >[];
     workout_sets: WorkoutSet[];
   };
 }

@@ -11,9 +11,10 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
-import { TemplateWithExercises } from '../types/models';
+import { TemplateWithExercises, WorkoutSession } from '../types/models';
 import {
   deleteTemplate,
+  getActiveLiveSession,
   getAllTemplatesWithExercises,
   startEmptySession,
   startSessionFromTemplate,
@@ -27,11 +28,13 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 export const WorkoutsScreen: React.FC = () => {
   const navigation = useNavigation<NavProp>();
   const [templates, setTemplates] = useState<TemplateWithExercises[]>([]);
+  const [activeLive, setActiveLive] = useState<WorkoutSession | null>(null);
   const [dateModalTemplateId, setDateModalTemplateId] = useState<number | null>(null);
   const [dateModalVisible, setDateModalVisible] = useState(false);
 
   const loadTemplates = useCallback(() => {
     setTemplates(getAllTemplatesWithExercises());
+    setActiveLive(getActiveLiveSession());
   }, []);
 
   useFocusEffect(
@@ -127,6 +130,30 @@ export const WorkoutsScreen: React.FC = () => {
                 <Text style={styles.quickBtnSecondary}>Empty Past Log</Text>
               </TouchableOpacity>
             </View>
+
+            {activeLive && (
+              <TouchableOpacity
+                style={styles.resumeBanner}
+                onPress={() =>
+                  navigation.navigate('ActiveWorkout', { sessionId: activeLive.id })
+                }
+                activeOpacity={0.85}
+              >
+                <View style={styles.resumeLeft}>
+                  <View style={styles.liveDot} />
+                  <View style={styles.resumeInfo}>
+                    <Text style={styles.resumeLabel}>ACTIVE LIVE WORKOUT</Text>
+                    <Text style={styles.resumeName} numberOfLines={1}>
+                      {activeLive.name}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.resumeBtn}>
+                  <Text style={styles.resumeBtnText}>Resume</Text>
+                  <Ionicons name="arrow-forward" size={14} color="#FFFFFF" />
+                </View>
+              </TouchableOpacity>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -289,6 +316,60 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 12,
     fontWeight: '700',
+  },
+  resumeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.successSoft,
+    borderWidth: 1,
+    borderColor: COLORS.success,
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
+  },
+  resumeLeft: {
+    flex: 1,
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  liveDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: COLORS.success,
+  },
+  resumeInfo: {
+    flex: 1,
+  },
+  resumeLabel: {
+    color: COLORS.success,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  resumeName: {
+    color: COLORS.text,
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  resumeBtn: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.success,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  resumeBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
   },
   card: {
     backgroundColor: COLORS.card,

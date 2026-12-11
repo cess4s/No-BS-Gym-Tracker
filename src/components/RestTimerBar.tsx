@@ -1,73 +1,81 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { formatRestTime } from '../utils/date';
+import { getRestTimerState } from '../db/repositories';
+import { ActiveRestTimerState } from '../types/models';
 import {
-  cancelScheduledNotification,
-  scheduleRestDoneNotification,
+  adjustActiveRestTimer,
+  clearOngoingRestNotificationOnly,
+  resetActiveRestTimer,
+  stopRestTimer,
+  subscribeRestTimer,
 } from '../utils/notifications';
 
-interface RestTimerBarProps {
-  /** Timestamp (ms) when the rest timer started/reset; null hides the bar */
-  triggerId: number | null;
-  defaultSeconds?: number;
-  onDismiss: () => void;
-}
-
-export const RestTimerBar: React.FC<RestTimerBarProps> = ({
-  triggerId,
-  defaultSeconds = 120,
-  onDismiss,
-}) => {
-  const [endTimeMs, setEndTimeMs] = useState<number | null>(null);
-  const [totalDurationSec, setTotalDurationSec] = useState<number>(defaultSeconds);
-  const [remainingSec, setRemainingSec] = useState<number>(defaultSeconds);
+export const RestTimerBar: React.FC = () => {
+  const [timerState, setTimerState] = useState<ActiveRestTimerState | null>(() =>
+    getRestTimerState()
+  );
+  const [remainingSec, setRemainingSec] = useState<number>(0);
   const [finished, setFinished] = useState(false);
-  const notifIdRef = useRef<string | null>(null);
   const finishedTriggeredRef = useRef(false);
 
-  const rescheduleNotif = async (seconds: number) => {
-    await cancelScheduledNotification(notifIdRef.current);
-    notifIdRef.current = await scheduleRestDoneNotification(seconds);
+  const syncFromStorage = () => {
+    const stored = getRestTimerState();
+    setTimerState(stored);
+    if (!stored) {
+      setRemainingSec(0);
+      setFinished(false);
+      finishedTriggeredRef.current = false;
+    } else if (stored.endTimeMs > Date.now()) {
+      setFinished(false);
+      finishedTriggeredRef.current = false;
+    }
   };
 
   useEffect(() => {
-    if (!triggerId) {
-      setEndTimeMs(null);
-      setFinished(false);
-      void cancelScheduledNotification(notifIdRef.current);
-      notifIdRef.current = null;
-      return;
-    }
+    syncFromStorage();
+    const unsub = subscribeRestTimer((nextState) => {
+      setTimerState(nextState);
+      if (!nextState) {
+        setRemainingSec(0);
+        setFinished(false);
+        finishedTriggeredRef.current = false;
+      } else {
+        finishedTriggeredRef.current = false;
+        setFinished(false);
+      }
+    });
 
-    const now = Date.now();
-    finishedTriggeredRef.current = false;
-    setFinished(false);
-    setTotalDurationSec(defaultSeconds);
-    setRemainingSec(defaultSeconds);
-    setEndTimeMs(now + defaultSeconds * 1000);
-    void rescheduleNotif(defaultSeconds);
+    const appSub = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        syncFromStorage();
+      }
+    });
 
     return () => {
-      void cancelScheduledNotification(notifIdRef.current);
+      unsub();
+      appSub.remove();
     };
-  }, [triggerId, defaultSeconds]);
+  }, []);
 
   useEffect(() => {
-    if (!endTimeMs) return;
+    if (!timerState) return;
 
     const tick = () => {
-      const diffSec = Math.ceil((endTimeMs - Date.now()) / 1000);
+      const diffSec = Math.ceil((timerState.endTimeMs - Date.now()) / 1000);
       if (diffSec <= 0) {
         setRemainingSec(0);
         setFinished(true);
         if (!finishedTriggeredRef.current) {
           finishedTriggeredRef.current = true;
           void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          void clearOngoingRestNotificationOnly();
         }
       } else {
+        setFinished(false);
         setRemainingSec(diffSec);
       }
     };
@@ -75,43 +83,14 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
     tick();
     const interval = setInterval(tick, 500);
     return () => clearInterval(interval);
-  }, [endTimeMs]);
+  }, [timerState]);
 
-  if (!triggerId || !endTimeMs) return null;
-
-  const adjustTime = (deltaSec: number) => {
-    const now = Date.now();
-    const baseEnd = Math.max(now, endTimeMs);
-    const nextEnd = Math.max(now + 1000, baseEnd + deltaSec * 1000);
-    const nextRemaining = Math.ceil((nextEnd - now) / 1000);
-    finishedTriggeredRef.current = false;
-    setFinished(false);
-    setEndTimeMs(nextEnd);
-    setTotalDurationSec((prev) => Math.max(prev + deltaSec, nextRemaining));
-    setRemainingSec(nextRemaining);
-    void rescheduleNotif(nextRemaining);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
-
-  const resetToDefault = () => {
-    const now = Date.now();
-    finishedTriggeredRef.current = false;
-    setFinished(false);
-    setTotalDurationSec(defaultSeconds);
-    setEndTimeMs(now + defaultSeconds * 1000);
-    setRemainingSec(defaultSeconds);
-    void rescheduleNotif(defaultSeconds);
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
-
-  const handleDismiss = () => {
-    void cancelScheduledNotification(notifIdRef.current);
-    notifIdRef.current = null;
-    onDismiss();
-  };
+  if (!timerState) return null;
 
   const progress =
-    totalDurationSec > 0 ? Math.min(1, Math.max(0, remainingSec / totalDurationSec)) : 0;
+    timerState.totalDurationSec > 0
+      ? Math.min(1, Math.max(0, remainingSec / timerState.totalDurationSec))
+      : 0;
 
   return (
     <View style={[styles.container, finished && styles.containerFinished]}>
@@ -134,9 +113,13 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
             size={20}
             color={finished ? COLORS.success : COLORS.primary}
           />
-          <View>
-            <Text style={styles.label}>
-              {finished ? 'Rest Complete!' : 'Rest Timer'}
+          <View style={styles.labelWrap}>
+            <Text style={styles.label} numberOfLines={1}>
+              {finished
+                ? 'Rest Complete!'
+                : timerState.exerciseName
+                  ? `Rest • ${timerState.exerciseName}`
+                  : 'Rest Timer'}
             </Text>
             <Text style={[styles.timeText, finished && styles.timeFinished]}>
               {formatRestTime(remainingSec)}
@@ -147,7 +130,10 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
         <View style={styles.actions}>
           <TouchableOpacity
             style={styles.adjustBtn}
-            onPress={() => adjustTime(-30)}
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              void adjustActiveRestTimer(-30);
+            }}
             activeOpacity={0.75}
           >
             <Text style={styles.adjustText}>-30s</Text>
@@ -155,7 +141,10 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
 
           <TouchableOpacity
             style={[styles.adjustBtn, styles.addBtn]}
-            onPress={() => adjustTime(30)}
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              void adjustActiveRestTimer(30);
+            }}
             activeOpacity={0.75}
           >
             <Text style={[styles.adjustText, styles.addText]}>+30s</Text>
@@ -163,15 +152,22 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
 
           <TouchableOpacity
             style={styles.adjustBtn}
-            onPress={resetToDefault}
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              void resetActiveRestTimer();
+            }}
             activeOpacity={0.75}
           >
-            <Text style={styles.adjustText}>2:00</Text>
+            <Text style={styles.adjustText}>
+              {formatRestTime(timerState.defaultSeconds || 120)}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.skipBtn}
-            onPress={handleDismiss}
+            onPress={() => {
+              void stopRestTimer();
+            }}
             activeOpacity={0.75}
           >
             <Ionicons name="close" size={18} color={COLORS.textSecondary} />
@@ -213,9 +209,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   timeBlock: {
+    flex: 1,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  labelWrap: {
+    flex: 1,
+    flexShrink: 1,
   },
   label: {
     color: COLORS.textSecondary,
@@ -232,6 +234,7 @@ const styles = StyleSheet.create({
     color: COLORS.success,
   },
   actions: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

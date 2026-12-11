@@ -1,15 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { DarkTheme, NavigationContainer } from '@react-navigation/native';
+import {
+  DarkTheme,
+  InitialState,
+  NavigationContainer,
+} from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import notifee, { EventType } from '@notifee/react-native';
 
 import { COLORS } from './src/theme/colors';
 import { initDatabase } from './src/db/database';
-import { configureNotifications } from './src/utils/notifications';
+import { getActiveLiveSession } from './src/db/repositories';
+import {
+  ensureNotificationSetup,
+  handleNotifeeAction,
+} from './src/utils/notifications';
 import { MainTabParamList, RootStackParamList } from './src/navigation/types';
 import { WorkoutsScreen } from './src/screens/WorkoutsScreen';
 import { ExercisesScreen } from './src/screens/ExercisesScreen';
@@ -91,11 +100,38 @@ function MainTabs() {
 
 export default function App() {
   const [ready, setReady] = useState(false);
+  const [initialNavState, setInitialNavState] = useState<InitialState | undefined>(
+    undefined
+  );
 
   useEffect(() => {
     initDatabase();
-    configureNotifications();
+    void ensureNotificationSetup();
+
+    const activeLive = getActiveLiveSession();
+    if (activeLive) {
+      setInitialNavState({
+        index: 1,
+        routes: [
+          { name: 'MainTabs' },
+          {
+            name: 'ActiveWorkout',
+            params: { sessionId: activeLive.id },
+          },
+        ],
+      });
+    }
     setReady(true);
+
+    const unsubscribe = notifee.onForegroundEvent(async ({ type, detail }) => {
+      if (type === EventType.ACTION_PRESS) {
+        await handleNotifeeAction(detail.pressAction?.id);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
   }, []);
 
   if (!ready) {
@@ -109,7 +145,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" backgroundColor={COLORS.bg} />
-      <NavigationContainer theme={AppTheme}>
+      <NavigationContainer theme={AppTheme} initialState={initialNavState}>
         <Stack.Navigator
           screenOptions={{
             headerStyle: { backgroundColor: COLORS.card },

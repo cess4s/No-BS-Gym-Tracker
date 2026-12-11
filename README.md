@@ -3,15 +3,11 @@
 An offline-first, dark-mode Android workout tracker built with React Native, Expo, and SQLite. Zero accounts, zero ads, zero clutter.
 
 ## Features
-- **Exercise Library:** Filter by muscle group, search, create, edit, and delete exercises.
+- **Exercise Library & Per-Exercise Rest:** Filter by muscle group, set a custom default rest timer per exercise, and search/create/edit/delete exercises.
 - **Ordered Workout Templates:** Build custom routines in your exact exercise order with configurable default sets (defaults to **3 sets**).
-- **Live or Past-Date Logging:** Start a live session for today or pick any past date from the calendar.
-- **Per-Set Weight, Reps & 4-Level RIR:**
-  - `Easy` (`4+ RIR`)
-  - `Medium` (`2-3 RIR`)
-  - `Hard` (`1 RIR`)
-  - `Failure` (`0 RIR`)
-- **Rest Timer (Live Mode):** Automatically starts a **2:00** countdown when you check off a set, with **+30s / -30s / 2:00 / Skip** controls and local notification/haptics.
+- **Live or Past-Date Logging:** Start a live session for today or pick any past date from the calendar. Unfinished live sessions auto-resume when reopening the app.
+- **Smart Set Entry & 4-Level RIR:** Entering weight/reps automatically pre-fills subsequent sets (tap to clear & overwrite in one tap) alongside `Easy` (`4+ RIR`), `Medium` (`2-3 RIR`), `Hard` (`1 RIR`), and `Failure` (`0 RIR`).
+- **Notification Shade Rest Timer:** Checking off a set starts your exercise rest countdown both in-app and in the Android notification shade with live **-30s / +30s / Skip** buttons and exact-alarm completion alerts.
 - **Interactive History Calendar:** Monthly calendar highlighting workout days—tap any highlighted day to jump straight to that session.
 - **Workout-Filtered Analytics:** Filter stats by a specific workout template (or browse all exercises) to view Max Weight, Estimated 1RM (Epley), Volume charts, PRs, and RIR distribution.
 - **JSON Backup (Import / Export):** Export your entire SQLite database to a single JSON file or import a ready-made program like [`ppl-upper-program.json`](./ppl-upper-program.json) from the **Stats** tab.

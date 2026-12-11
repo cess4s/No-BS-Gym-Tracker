@@ -1,5 +1,6 @@
 import { getDb } from './database';
 import {
+  ActiveRestTimerState,
   Exercise,
   ExerciseStatPoint,
   ExerciseStatsSummary,
@@ -36,12 +37,14 @@ export function getExerciseById(id: number): Exercise | null {
 export function createExercise(
   name: string,
   muscleGroup: string,
-  notes: string | null = null
+  notes: string | null = null,
+  defaultRestSeconds = 120
 ): number {
   const db = getDb();
+  const safeRest = Math.max(15, Math.min(600, Math.round(defaultRestSeconds || 120)));
   const res = db.runSync(
-    'INSERT INTO exercises (name, muscle_group, notes, created_at) VALUES (?, ?, ?, ?)',
-    [name.trim(), muscleGroup, notes?.trim() || null, new Date().toISOString()]
+    'INSERT INTO exercises (name, muscle_group, notes, default_rest_seconds, created_at) VALUES (?, ?, ?, ?, ?)',
+    [name.trim(), muscleGroup, notes?.trim() || null, safeRest, new Date().toISOString()]
   );
   return res.lastInsertRowId;
 }
@@ -50,13 +53,24 @@ export function updateExercise(
   id: number,
   name: string,
   muscleGroup: string,
-  notes: string | null = null
+  notes: string | null = null,
+  defaultRestSeconds = 120
 ): void {
   const db = getDb();
+  const safeRest = Math.max(15, Math.min(600, Math.round(defaultRestSeconds || 120)));
   db.runSync(
-    'UPDATE exercises SET name = ?, muscle_group = ?, notes = ? WHERE id = ?',
-    [name.trim(), muscleGroup, notes?.trim() || null, id]
+    'UPDATE exercises SET name = ?, muscle_group = ?, notes = ?, default_rest_seconds = ? WHERE id = ?',
+    [name.trim(), muscleGroup, notes?.trim() || null, safeRest, id]
   );
+}
+
+export function updateExerciseRestSeconds(exerciseId: number, seconds: number): void {
+  const db = getDb();
+  const safeRest = Math.max(15, Math.min(600, Math.round(seconds || 120)));
+  db.runSync('UPDATE exercises SET default_rest_seconds = ? WHERE id = ?', [
+    safeRest,
+    exerciseId,
+  ]);
 }
 
 export function deleteExercise(id: number): void {
@@ -281,7 +295,8 @@ export function getSessionDetail(sessionId: number): SessionDetail | null {
   if (!session) return null;
 
   const sessionExercises = db.getAllSync<SessionExercise>(
-    `SELECT se.*, e.name AS exercise_name, e.muscle_group AS muscle_group
+    `SELECT se.*, e.name AS exercise_name, e.muscle_group AS muscle_group,
+            COALESCE(e.default_rest_seconds, 120) AS default_rest_seconds
      FROM session_exercises se
      JOIN exercises e ON e.id = se.exercise_id
      WHERE se.session_id = ?
@@ -512,6 +527,53 @@ export function finishSession(sessionId: number): void {
 export function deleteSession(sessionId: number): void {
   const db = getDb();
   db.runSync('DELETE FROM workout_sessions WHERE id = ?', [sessionId]);
+}
+
+export function getActiveLiveSession(): WorkoutSession | null {
+  const db = getDb();
+  return (
+    db.getFirstSync<WorkoutSession>(
+      'SELECT * FROM workout_sessions WHERE is_live = 1 AND finished_at IS NULL ORDER BY id DESC LIMIT 1'
+    ) ?? null
+  );
+}
+
+// ===================== APP STATE (REST TIMER) =====================
+
+const REST_TIMER_KEY = 'active_rest_timer';
+
+export function getRestTimerState(): ActiveRestTimerState | null {
+  const db = getDb();
+  const row = db.getFirstSync<{ value: string }>(
+    'SELECT value FROM app_state WHERE key = ?',
+    [REST_TIMER_KEY]
+  );
+  if (!row) return null;
+  try {
+    const parsed = JSON.parse(row.value) as ActiveRestTimerState;
+    if (
+      typeof parsed?.endTimeMs === 'number' &&
+      typeof parsed?.totalDurationSec === 'number'
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRestTimerState(state: ActiveRestTimerState): void {
+  const db = getDb();
+  db.runSync(
+    'INSERT OR REPLACE INTO app_state (key, value) VALUES (?, ?)',
+    [REST_TIMER_KEY, JSON.stringify(state)]
+  );
+}
+
+export function clearRestTimerState(): void {
+  const db = getDb();
+  db.runSync('DELETE FROM app_state WHERE key = ?', [REST_TIMER_KEY]);
 }
 
 // ===================== STATISTICS =====================

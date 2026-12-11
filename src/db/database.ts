@@ -36,7 +36,13 @@ export function initDatabase(): void {
       name TEXT NOT NULL,
       muscle_group TEXT NOT NULL,
       notes TEXT,
+      default_rest_seconds INTEGER NOT NULL DEFAULT 120,
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS app_state (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS workout_templates (
@@ -97,6 +103,16 @@ export function initDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_workout_sets_se
       ON workout_sets(session_exercise_id, set_number);
   `);
+
+  // Non-destructive migration for existing installs missing default_rest_seconds
+  const exerciseColumns = db.getAllSync<{ name: string }>(
+    'PRAGMA table_info(exercises)'
+  );
+  if (!exerciseColumns.some((col) => col.name === 'default_rest_seconds')) {
+    db.execSync(
+      'ALTER TABLE exercises ADD COLUMN default_rest_seconds INTEGER NOT NULL DEFAULT 120'
+    );
+  }
 
   // Normalize any legacy Turkish muscle group labels in existing local databases
   for (const [legacy, eng] of Object.entries(LEGACY_MUSCLE_MAP)) {

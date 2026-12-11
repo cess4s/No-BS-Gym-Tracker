@@ -23,6 +23,8 @@ import {
   updateExercise,
 } from '../db/repositories';
 import { MainTabParamList } from '../navigation/types';
+import { RestDurationPicker } from '../components/RestDurationPicker';
+import { formatRestTime } from '../utils/date';
 
 type TabNavProp = BottomTabNavigationProp<MainTabParamList>;
 
@@ -37,6 +39,7 @@ export const ExercisesScreen: React.FC = () => {
   const [formName, setFormName] = useState('');
   const [formMuscle, setFormMuscle] = useState<string>(MUSCLE_GROUPS[0]);
   const [formNotes, setFormNotes] = useState('');
+  const [formRestSec, setFormRestSec] = useState<number>(120);
 
   const loadData = useCallback(() => {
     setExercises(getAllExercises());
@@ -53,6 +56,7 @@ export const ExercisesScreen: React.FC = () => {
     setFormName('');
     setFormMuscle(MUSCLE_GROUPS[0]);
     setFormNotes('');
+    setFormRestSec(120);
     setModalOpen(true);
   };
 
@@ -61,6 +65,7 @@ export const ExercisesScreen: React.FC = () => {
     setFormName(ex.name);
     setFormMuscle(ex.muscle_group);
     setFormNotes(ex.notes ?? '');
+    setFormRestSec(ex.default_rest_seconds || 120);
     setModalOpen(true);
   };
 
@@ -70,9 +75,9 @@ export const ExercisesScreen: React.FC = () => {
       return;
     }
     if (editingId) {
-      updateExercise(editingId, formName.trim(), formMuscle, formNotes);
+      updateExercise(editingId, formName.trim(), formMuscle, formNotes, formRestSec);
     } else {
-      createExercise(formName.trim(), formMuscle, formNotes);
+      createExercise(formName.trim(), formMuscle, formNotes, formRestSec);
     }
     setModalOpen(false);
     loadData();
@@ -177,6 +182,12 @@ export const ExercisesScreen: React.FC = () => {
                 <View style={styles.muscleBadge}>
                   <Text style={styles.muscleBadgeText}>{item.muscle_group}</Text>
                 </View>
+                <View style={styles.restPill}>
+                  <Ionicons name="timer-outline" size={11} color={COLORS.textSecondary} />
+                  <Text style={styles.restPillText}>
+                    {formatRestTime(item.default_rest_seconds || 120)}
+                  </Text>
+                </View>
                 {item.notes ? (
                   <Text style={styles.notesText} numberOfLines={1}>
                     {item.notes}
@@ -250,6 +261,12 @@ export const ExercisesScreen: React.FC = () => {
                 );
               })}
             </View>
+
+            <Text style={styles.label}>Default Rest Time</Text>
+            <RestDurationPicker
+              seconds={formRestSec}
+              onChange={setFormRestSec}
+            />
 
             <Text style={styles.label}>Notes (Optional)</Text>
             <TextInput
@@ -398,6 +415,20 @@ const styles = StyleSheet.create({
   },
   muscleBadgeText: {
     color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  restPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  restPillText: {
+    color: COLORS.textSecondary,
     fontSize: 11,
     fontWeight: '700',
   },
