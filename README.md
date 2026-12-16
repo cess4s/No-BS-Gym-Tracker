@@ -7,6 +7,7 @@ An offline-first, dark-mode Android workout tracker built with React Native, Exp
 - **Ordered Workout Templates:** Build custom routines in your exact exercise order with configurable default sets (defaults to **3 sets**).
 - **Live or Past-Date Logging:** Start a live session for today or pick any past date from the calendar. Unfinished live sessions auto-resume when reopening the app.
 - **Smart Set Entry & 4-Level RIR:** Entering weight/reps automatically pre-fills subsequent sets (tap to clear & overwrite in one tap) alongside `Easy` (`4+ RIR`), `Medium` (`2-3 RIR`), `Hard` (`1 RIR`), and `Failure` (`0 RIR`).
+- **Double Progression + RIR Suggestions:** Shows one-tap weight/rep targets based on your previous sets, target rep range, and RIR (full trigger, peak-set trigger, or consolidation).
 - **Notification Shade Rest Timer:** Checking off a set starts your exercise rest countdown both in-app and in the Android notification shade with live **-30s / +30s / Skip** buttons and exact-alarm completion alerts.
 - **Interactive History Calendar:** Monthly calendar highlighting workout days—tap any highlighted day to jump straight to that session.
 - **Workout-Filtered Analytics:** Filter stats by a specific workout template (or browse all exercises) to view Max Weight, Estimated 1RM (Epley), Volume charts, PRs, and RIR distribution.

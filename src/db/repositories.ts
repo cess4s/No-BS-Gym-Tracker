@@ -328,7 +328,7 @@ export function getLastSetsForExercise(
   if (!prevSession) return [];
 
   return db.getAllSync<PreviousSetHint>(
-    `SELECT s.set_number, s.weight, s.reps, s.rir_level
+    `SELECT s.set_number, s.weight, s.reps, s.rir_level, s.is_completed
      FROM workout_sets s
      JOIN session_exercises se ON se.id = s.session_exercise_id
      WHERE se.session_id = ? AND se.exercise_id = ?

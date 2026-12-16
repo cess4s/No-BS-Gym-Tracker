@@ -77,6 +77,17 @@ export interface PreviousSetHint {
   weight: number | null;
   reps: number | null;
   rir_level: RirLevel | null;
+  is_completed?: number;
+}
+
+export type ProgressionAction = 'increase_weight' | 'increase_reps' | 'consolidate';
+
+export interface ProgressionSuggestion {
+  action: ProgressionAction;
+  weight: number;
+  reps: number;
+  deltaWeight: number;
+  reason: string;
 }
 
 export interface SessionExerciseDetail extends SessionExercise {

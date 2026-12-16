@@ -18,7 +18,15 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
-import { Exercise, RirLevel, SessionDetail, WorkoutSet } from '../types/models';
+import {
+  Exercise,
+  ProgressionAction,
+  ProgressionSuggestion,
+  RirLevel,
+  SessionDetail,
+  SessionExerciseDetail,
+  WorkoutSet,
+} from '../types/models';
 import {
   addExerciseToSession,
   addSetToSessionExercise,
@@ -48,7 +56,33 @@ import {
   formatWeight,
   getTargetHighReps,
 } from '../utils/stats';
+import { calculateProgressionSuggestion } from '../utils/progression';
 import { startRestTimer, stopRestTimer } from '../utils/notifications';
+
+const SUGGESTION_STYLE_MAP: Record<
+  ProgressionAction,
+  {
+    color: string;
+    bg: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }
+> = {
+  increase_weight: {
+    color: COLORS.success,
+    bg: COLORS.successSoft,
+    icon: 'trending-up',
+  },
+  increase_reps: {
+    color: COLORS.primary,
+    bg: COLORS.primarySoft,
+    icon: 'arrow-up-circle-outline',
+  },
+  consolidate: {
+    color: COLORS.warning,
+    bg: COLORS.warningSoft,
+    icon: 'shield-checkmark-outline',
+  },
+};
 
 type RouteProps = RouteProp<RootStackParamList, 'ActiveWorkout'>;
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
@@ -460,6 +494,27 @@ export const ActiveWorkoutScreen: React.FC = () => {
     );
   };
 
+  const handleApplySuggestion = (
+    exercise: SessionExerciseDetail,
+    suggestion: ProgressionSuggestion
+  ) => {
+    let appliedAny = false;
+    for (const s of exercise.sets) {
+      if (s.is_completed === 1) continue;
+      updateSet(s.id, {
+        weight: suggestion.weight,
+        reps: suggestion.reps,
+      });
+      autoFilledKeysRef.current.add(`${s.id}:weight`);
+      autoFilledKeysRef.current.add(`${s.id}:reps`);
+      appliedAny = true;
+    }
+    if (appliedAny) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      loadDetail();
+    }
+  };
+
   const handleFinish = () => {
     finishSession(sessionId);
     if (isLive) {
@@ -589,6 +644,14 @@ export const ActiveWorkoutScreen: React.FC = () => {
               ex.target_reps_min,
               ex.target_reps_max
             );
+            const suggestion = calculateProgressionSuggestion(
+              ex.previousSets,
+              ex.target_reps_min,
+              ex.target_reps_max
+            );
+            const suggestionMeta = suggestion
+              ? SUGGESTION_STYLE_MAP[suggestion.action]
+              : null;
             return (
               <View key={ex.id} style={styles.exerciseCard}>
                 <View style={styles.exHeader}>
@@ -692,6 +755,46 @@ export const ActiveWorkoutScreen: React.FC = () => {
                       )
                       .join('  •  ')}
                   </Text>
+                )}
+
+                {suggestion && suggestionMeta && (
+                  <TouchableOpacity
+                    style={[
+                      styles.suggestionBanner,
+                      {
+                        backgroundColor: suggestionMeta.bg,
+                        borderColor: suggestionMeta.color,
+                      },
+                    ]}
+                    onPress={() => handleApplySuggestion(ex, suggestion)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={suggestionMeta.icon}
+                      size={16}
+                      color={suggestionMeta.color}
+                    />
+                    <View style={styles.suggestionTextWrap}>
+                      <Text style={styles.suggestionTitle}>
+                        Suggested: {formatWeight(suggestion.weight)} kg ×{' '}
+                        {suggestion.reps}
+                        {suggestion.deltaWeight > 0
+                          ? ` (+${formatWeight(suggestion.deltaWeight)} kg)`
+                          : ''}
+                      </Text>
+                      <Text style={styles.suggestionReason} numberOfLines={1}>
+                        {suggestion.reason}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.applyPill,
+                        { backgroundColor: suggestionMeta.color },
+                      ]}
+                    >
+                      <Text style={styles.applyPillText}>Apply</Text>
+                    </View>
+                  </TouchableOpacity>
                 )}
 
                 <View style={styles.tableHeader}>
@@ -1120,6 +1223,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 6,
+  },
+  suggestionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  suggestionTextWrap: {
+    flex: 1,
+    flexShrink: 1,
+  },
+  suggestionTitle: {
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  suggestionReason: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 1,
+  },
+  applyPill: {
+    flexShrink: 0,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  applyPillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
   },
   tableHeader: {
     flexDirection: 'row',
