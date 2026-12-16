@@ -43,7 +43,11 @@ import {
   formatElapsedTime,
   formatRestTime,
 } from '../utils/date';
-import { formatWeight } from '../utils/stats';
+import {
+  formatTargetReps,
+  formatWeight,
+  getTargetHighReps,
+} from '../utils/stats';
 import { startRestTimer, stopRestTimer } from '../utils/notifications';
 
 type RouteProps = RouteProp<RootStackParamList, 'ActiveWorkout'>;
@@ -283,11 +287,25 @@ export const ActiveWorkoutScreen: React.FC = () => {
     seconds: number;
   } | null>(null);
 
-  // Tracks `${setId}:weight` or `${setId}:reps` that were cascaded automatically
+  // Tracks `${setId}:weight` or `${setId}:reps` that were cascaded or prefilled automatically
   const autoFilledKeysRef = useRef<Set<string>>(new Set());
+  const seededTargetSessionRef = useRef<number | null>(null);
 
   const loadDetail = useCallback(() => {
     const data = getSessionDetail(sessionId);
+    if (data && seededTargetSessionRef.current !== data.session.id) {
+      seededTargetSessionRef.current = data.session.id;
+      for (const ex of data.exercises) {
+        const highReps = getTargetHighReps(ex.target_reps_min, ex.target_reps_max);
+        if (highReps !== null) {
+          for (const s of ex.sets) {
+            if (s.is_completed === 0 && s.reps === highReps) {
+              autoFilledKeysRef.current.add(`${s.id}:reps`);
+            }
+          }
+        }
+      }
+    }
     setDetail(data);
   }, [sessionId]);
 
@@ -403,10 +421,25 @@ export const ActiveWorkoutScreen: React.FC = () => {
   };
 
   const handleAddExercise = (exId: number) => {
-    addExerciseToSession(sessionId, exId, 3);
+    const seId = addExerciseToSession(sessionId, exId, 3);
+    const updated = getSessionDetail(sessionId);
+    const addedEx = updated?.exercises.find((e) => e.id === seId);
+    if (addedEx) {
+      const highReps = getTargetHighReps(
+        addedEx.target_reps_min,
+        addedEx.target_reps_max
+      );
+      if (highReps !== null) {
+        for (const s of addedEx.sets) {
+          if (s.is_completed === 0 && s.reps === highReps) {
+            autoFilledKeysRef.current.add(`${s.id}:reps`);
+          }
+        }
+      }
+    }
     setAddExModalOpen(false);
     setExSearch('');
-    loadDetail();
+    setDetail(updated);
   };
 
   const handleRemoveExercise = (sessionExerciseId: number, exName: string) => {
@@ -552,6 +585,10 @@ export const ActiveWorkoutScreen: React.FC = () => {
         ) : (
           detail.exercises.map((ex, exIndex) => {
             const restSec = ex.default_rest_seconds || 120;
+            const targetLabel = formatTargetReps(
+              ex.target_reps_min,
+              ex.target_reps_max
+            );
             return (
               <View key={ex.id} style={styles.exerciseCard}>
                 <View style={styles.exHeader}>
@@ -559,7 +596,16 @@ export const ActiveWorkoutScreen: React.FC = () => {
                     <Text style={styles.exOrder}>#{exIndex + 1}</Text>
                     <View style={styles.exNameBlock}>
                       <Text style={styles.exName}>{ex.exercise_name}</Text>
-                      <Text style={styles.exMuscle}>{ex.muscle_group}</Text>
+                      <View style={styles.exSubRow}>
+                        <Text style={styles.exMuscle}>{ex.muscle_group}</Text>
+                        {targetLabel ? (
+                          <View style={styles.targetPill}>
+                            <Text style={styles.targetPillText}>
+                              Target: {targetLabel}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
                   </View>
 
@@ -1016,6 +1062,24 @@ const styles = StyleSheet.create({
   exMuscle: {
     color: COLORS.textSecondary,
     fontSize: 11,
+  },
+  exSubRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  targetPill: {
+    backgroundColor: COLORS.successSoft,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  targetPillText: {
+    color: COLORS.success,
+    fontSize: 10,
+    fontWeight: '800',
   },
   exActions: {
     flexShrink: 0,

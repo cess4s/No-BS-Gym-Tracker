@@ -18,7 +18,25 @@ import {
   WorkoutTemplate,
 } from '../types/models';
 import { shiftDateISO, getTodayISO } from '../utils/date';
-import { calculate1RM } from '../utils/stats';
+import { calculate1RM, getTargetHighReps } from '../utils/stats';
+
+function normalizeRepRange(
+  min?: number | null,
+  max?: number | null
+): { min: number | null; max: number | null } {
+  const cleanMin =
+    typeof min === 'number' && Number.isFinite(min) && min > 0
+      ? Math.round(min)
+      : null;
+  const cleanMax =
+    typeof max === 'number' && Number.isFinite(max) && max > 0
+      ? Math.round(max)
+      : null;
+  if (cleanMin !== null && cleanMax !== null && cleanMin > cleanMax) {
+    return { min: cleanMax, max: cleanMin };
+  }
+  return { min: cleanMin, max: cleanMax };
+}
 
 // ===================== EXERCISES =====================
 
@@ -38,13 +56,24 @@ export function createExercise(
   name: string,
   muscleGroup: string,
   notes: string | null = null,
-  defaultRestSeconds = 120
+  defaultRestSeconds = 120,
+  targetRepsMin: number | null = null,
+  targetRepsMax: number | null = null
 ): number {
   const db = getDb();
   const safeRest = Math.max(15, Math.min(600, Math.round(defaultRestSeconds || 120)));
+  const range = normalizeRepRange(targetRepsMin, targetRepsMax);
   const res = db.runSync(
-    'INSERT INTO exercises (name, muscle_group, notes, default_rest_seconds, created_at) VALUES (?, ?, ?, ?, ?)',
-    [name.trim(), muscleGroup, notes?.trim() || null, safeRest, new Date().toISOString()]
+    'INSERT INTO exercises (name, muscle_group, notes, default_rest_seconds, target_reps_min, target_reps_max, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [
+      name.trim(),
+      muscleGroup,
+      notes?.trim() || null,
+      safeRest,
+      range.min,
+      range.max,
+      new Date().toISOString(),
+    ]
   );
   return res.lastInsertRowId;
 }
@@ -54,13 +83,24 @@ export function updateExercise(
   name: string,
   muscleGroup: string,
   notes: string | null = null,
-  defaultRestSeconds = 120
+  defaultRestSeconds = 120,
+  targetRepsMin: number | null = null,
+  targetRepsMax: number | null = null
 ): void {
   const db = getDb();
   const safeRest = Math.max(15, Math.min(600, Math.round(defaultRestSeconds || 120)));
+  const range = normalizeRepRange(targetRepsMin, targetRepsMax);
   db.runSync(
-    'UPDATE exercises SET name = ?, muscle_group = ?, notes = ?, default_rest_seconds = ? WHERE id = ?',
-    [name.trim(), muscleGroup, notes?.trim() || null, safeRest, id]
+    'UPDATE exercises SET name = ?, muscle_group = ?, notes = ?, default_rest_seconds = ?, target_reps_min = ?, target_reps_max = ? WHERE id = ?',
+    [
+      name.trim(),
+      muscleGroup,
+      notes?.trim() || null,
+      safeRest,
+      range.min,
+      range.max,
+      id,
+    ]
   );
 }
 
@@ -204,12 +244,23 @@ export function startSessionFromTemplate(
       );
       const sessionExerciseId = seRes.lastInsertRowId;
       const setCount = Math.max(1, item.default_sets || 3);
+      const exMeta = db.getFirstSync<{
+        target_reps_min: number | null;
+        target_reps_max: number | null;
+      }>(
+        'SELECT target_reps_min, target_reps_max FROM exercises WHERE id = ?',
+        [item.exercise_id]
+      );
+      const defaultHighReps = getTargetHighReps(
+        exMeta?.target_reps_min,
+        exMeta?.target_reps_max
+      );
 
       for (let s = 1; s <= setCount; s++) {
         db.runSync(
           `INSERT INTO workout_sets (session_exercise_id, set_number, weight, reps, rir_level, is_completed)
            VALUES (?, ?, ?, ?, ?, ?)`,
-          [sessionExerciseId, s, null, null, null, 0]
+          [sessionExerciseId, s, null, defaultHighReps, null, 0]
         );
       }
     });
@@ -296,7 +347,9 @@ export function getSessionDetail(sessionId: number): SessionDetail | null {
 
   const sessionExercises = db.getAllSync<SessionExercise>(
     `SELECT se.*, e.name AS exercise_name, e.muscle_group AS muscle_group,
-            COALESCE(e.default_rest_seconds, 120) AS default_rest_seconds
+            COALESCE(e.default_rest_seconds, 120) AS default_rest_seconds,
+            e.target_reps_min AS target_reps_min,
+            e.target_reps_max AS target_reps_max
      FROM session_exercises se
      JOIN exercises e ON e.id = se.exercise_id
      WHERE se.session_id = ?
@@ -377,21 +430,42 @@ export function updateSet(
 
 export function addSetToSessionExercise(sessionExerciseId: number): number {
   const db = getDb();
-  const last = db.getFirstSync<{ max_num: number | null; weight: number | null; reps: number | null }>(
+  const last = db.getFirstSync<{
+    max_num: number | null;
+    weight: number | null;
+    reps: number | null;
+    target_reps_min: number | null;
+    target_reps_max: number | null;
+  }>(
     `SELECT
-       MAX(set_number) AS max_num,
+       MAX(ws.set_number) AS max_num,
        (SELECT weight FROM workout_sets WHERE session_exercise_id = ? ORDER BY set_number DESC LIMIT 1) AS weight,
-       (SELECT reps FROM workout_sets WHERE session_exercise_id = ? ORDER BY set_number DESC LIMIT 1) AS reps
-     FROM workout_sets
-     WHERE session_exercise_id = ?`,
+       (SELECT reps FROM workout_sets WHERE session_exercise_id = ? ORDER BY set_number DESC LIMIT 1) AS reps,
+       e.target_reps_min AS target_reps_min,
+       e.target_reps_max AS target_reps_max
+     FROM session_exercises se
+     JOIN exercises e ON e.id = se.exercise_id
+     LEFT JOIN workout_sets ws ON ws.session_exercise_id = se.id
+     WHERE se.id = ?`,
     [sessionExerciseId, sessionExerciseId, sessionExerciseId]
   );
 
+  const fallbackReps = getTargetHighReps(
+    last?.target_reps_min,
+    last?.target_reps_max
+  );
   const nextNum = (last?.max_num ?? 0) + 1;
   const res = db.runSync(
     `INSERT INTO workout_sets (session_exercise_id, set_number, weight, reps, rir_level, is_completed)
      VALUES (?, ?, ?, ?, ?, ?)`,
-    [sessionExerciseId, nextNum, last?.weight ?? null, last?.reps ?? null, null, 0]
+    [
+      sessionExerciseId,
+      nextNum,
+      last?.weight ?? null,
+      last?.reps ?? fallbackReps,
+      null,
+      0,
+    ]
   );
   return res.lastInsertRowId;
 }
@@ -437,11 +511,22 @@ export function addExerciseToSession(
     sessionExerciseId = seRes.lastInsertRowId;
 
     const count = Math.max(1, defaultSets);
+    const exMeta = db.getFirstSync<{
+      target_reps_min: number | null;
+      target_reps_max: number | null;
+    }>('SELECT target_reps_min, target_reps_max FROM exercises WHERE id = ?', [
+      exerciseId,
+    ]);
+    const defaultHighReps = getTargetHighReps(
+      exMeta?.target_reps_min,
+      exMeta?.target_reps_max
+    );
+
     for (let s = 1; s <= count; s++) {
       db.runSync(
         `INSERT INTO workout_sets (session_exercise_id, set_number, weight, reps, rir_level, is_completed)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [sessionExerciseId, s, null, null, null, 0]
+        [sessionExerciseId, s, null, defaultHighReps, null, 0]
       );
     }
   });

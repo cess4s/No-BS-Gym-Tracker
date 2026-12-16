@@ -3,6 +3,7 @@ node_modules/
 dist/
 android/
 ios/
+temp/
 *.jks
 *.p8
 *.p12

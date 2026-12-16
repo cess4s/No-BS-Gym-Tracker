@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import notifee, {
   AlarmType,
+  AndroidCategory,
   AndroidImportance,
   AndroidVisibility,
   TimestampTrigger,
@@ -13,7 +14,8 @@ import {
 } from '../db/repositories';
 import { ActiveRestTimerState } from '../types/models';
 
-const ONGOING_CHANNEL_ID = 'rest-timer-ongoing';
+const ONGOING_CHANNEL_ID = 'rest-timer-live-v2';
+const LEGACY_ONGOING_CHANNEL_ID = 'rest-timer-ongoing';
 const DONE_CHANNEL_ID = 'rest-timer-done';
 const ONGOING_NOTIF_ID = 'rest-timer-ongoing';
 const DONE_NOTIF_ID = 'rest-timer-done';
@@ -45,10 +47,11 @@ export async function ensureNotificationSetup(): Promise<boolean> {
     if (Platform.OS === 'android') {
       await notifee.requestPermission();
       if (!setupDone) {
+        await notifee.deleteChannel(LEGACY_ONGOING_CHANNEL_ID).catch(() => {});
         await notifee.createChannel({
           id: ONGOING_CHANNEL_ID,
           name: 'Rest Timer (Live)',
-          importance: AndroidImportance.LOW,
+          importance: AndroidImportance.DEFAULT,
           vibration: false,
           visibility: AndroidVisibility.PUBLIC,
         });
@@ -92,7 +95,9 @@ async function renderNotificationsForState(
     android: {
       channelId: ONGOING_CHANNEL_ID,
       smallIcon: 'ic_launcher',
-      importance: AndroidImportance.LOW,
+      importance: AndroidImportance.DEFAULT,
+      visibility: AndroidVisibility.PUBLIC,
+      category: AndroidCategory.PROGRESS,
       ongoing: true,
       onlyAlertOnce: true,
       autoCancel: false,
@@ -139,6 +144,8 @@ async function renderNotificationsForState(
       channelId: DONE_CHANNEL_ID,
       smallIcon: 'ic_launcher',
       importance: AndroidImportance.HIGH,
+      visibility: AndroidVisibility.PUBLIC,
+      category: AndroidCategory.ALARM,
       sound: 'default',
       vibrationPattern: [300, 500, 300, 500],
       pressAction: { id: 'default' },

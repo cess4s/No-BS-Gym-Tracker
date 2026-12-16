@@ -23,3 +23,26 @@ export function formatVolume(volume: number): string {
   }
   return `${Math.round(volume)} kg`;
 }
+
+export function formatTargetReps(
+  min?: number | null,
+  max?: number | null
+): string | null {
+  const hasMin = typeof min === 'number' && min > 0;
+  const hasMax = typeof max === 'number' && max > 0;
+  if (hasMin && hasMax) {
+    return min === max ? `${min} reps` : `${min}-${max} reps`;
+  }
+  if (hasMax) return `${max} reps`;
+  if (hasMin) return `${min}+ reps`;
+  return null;
+}
+
+export function getTargetHighReps(
+  min?: number | null,
+  max?: number | null
+): number | null {
+  if (typeof max === 'number' && max > 0) return max;
+  if (typeof min === 'number' && min > 0) return min;
+  return null;
+}

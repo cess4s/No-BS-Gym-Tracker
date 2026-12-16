@@ -11,17 +11,22 @@ export function getDb(): SQLite.SQLiteDatabase {
   return dbInstance;
 }
 
-const STARTER_EXERCISES: Array<{ name: string; muscle_group: string }> = [
-  { name: 'Bench Press', muscle_group: 'Chest' },
-  { name: 'Incline Dumbbell Press', muscle_group: 'Chest' },
-  { name: 'Lat Pulldown', muscle_group: 'Back' },
-  { name: 'Barbell Row', muscle_group: 'Back' },
-  { name: 'Squat', muscle_group: 'Legs' },
-  { name: 'Romanian Deadlift', muscle_group: 'Legs' },
-  { name: 'Overhead Press', muscle_group: 'Shoulders' },
-  { name: 'Lateral Raise', muscle_group: 'Shoulders' },
-  { name: 'Barbell Curl', muscle_group: 'Biceps' },
-  { name: 'Triceps Pushdown', muscle_group: 'Triceps' },
+const STARTER_EXERCISES: Array<{
+  name: string;
+  muscle_group: string;
+  target_reps_min: number;
+  target_reps_max: number;
+}> = [
+  { name: 'Bench Press', muscle_group: 'Chest', target_reps_min: 8, target_reps_max: 10 },
+  { name: 'Incline Dumbbell Press', muscle_group: 'Chest', target_reps_min: 8, target_reps_max: 10 },
+  { name: 'Lat Pulldown', muscle_group: 'Back', target_reps_min: 8, target_reps_max: 10 },
+  { name: 'Barbell Row', muscle_group: 'Back', target_reps_min: 8, target_reps_max: 10 },
+  { name: 'Squat', muscle_group: 'Legs', target_reps_min: 8, target_reps_max: 10 },
+  { name: 'Romanian Deadlift', muscle_group: 'Legs', target_reps_min: 8, target_reps_max: 10 },
+  { name: 'Overhead Press', muscle_group: 'Shoulders', target_reps_min: 8, target_reps_max: 10 },
+  { name: 'Lateral Raise', muscle_group: 'Shoulders', target_reps_min: 12, target_reps_max: 20 },
+  { name: 'Barbell Curl', muscle_group: 'Biceps', target_reps_min: 10, target_reps_max: 15 },
+  { name: 'Triceps Pushdown', muscle_group: 'Triceps', target_reps_min: 10, target_reps_max: 15 },
 ];
 
 export function initDatabase(): void {
@@ -37,6 +42,8 @@ export function initDatabase(): void {
       muscle_group TEXT NOT NULL,
       notes TEXT,
       default_rest_seconds INTEGER NOT NULL DEFAULT 120,
+      target_reps_min INTEGER,
+      target_reps_max INTEGER,
       created_at TEXT NOT NULL
     );
 
@@ -104,7 +111,7 @@ export function initDatabase(): void {
       ON workout_sets(session_exercise_id, set_number);
   `);
 
-  // Non-destructive migration for existing installs missing default_rest_seconds
+  // Non-destructive migration for existing installs missing newer exercise columns
   const exerciseColumns = db.getAllSync<{ name: string }>(
     'PRAGMA table_info(exercises)'
   );
@@ -112,6 +119,12 @@ export function initDatabase(): void {
     db.execSync(
       'ALTER TABLE exercises ADD COLUMN default_rest_seconds INTEGER NOT NULL DEFAULT 120'
     );
+  }
+  if (!exerciseColumns.some((col) => col.name === 'target_reps_min')) {
+    db.execSync('ALTER TABLE exercises ADD COLUMN target_reps_min INTEGER');
+  }
+  if (!exerciseColumns.some((col) => col.name === 'target_reps_max')) {
+    db.execSync('ALTER TABLE exercises ADD COLUMN target_reps_max INTEGER');
   }
 
   // Normalize any legacy Turkish muscle group labels in existing local databases
@@ -143,8 +156,8 @@ function seedInitialData(db: SQLite.SQLiteDatabase): void {
     const insertedIds: Record<string, number> = {};
     for (const ex of STARTER_EXERCISES) {
       const res = db.runSync(
-        'INSERT INTO exercises (name, muscle_group, notes, created_at) VALUES (?, ?, ?, ?)',
-        [ex.name, ex.muscle_group, null, now]
+        'INSERT INTO exercises (name, muscle_group, notes, target_reps_min, target_reps_max, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [ex.name, ex.muscle_group, null, ex.target_reps_min, ex.target_reps_max, now]
       );
       insertedIds[ex.name] = res.lastInsertRowId;
     }

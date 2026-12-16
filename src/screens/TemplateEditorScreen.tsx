@@ -52,6 +52,8 @@ export const TemplateEditorScreen: React.FC = () => {
   const [quickName, setQuickName] = useState('');
   const [quickMuscle, setQuickMuscle] = useState<string>(MUSCLE_GROUPS[0]);
   const [quickRestSec, setQuickRestSec] = useState<number>(120);
+  const [quickMinReps, setQuickMinReps] = useState('');
+  const [quickMaxReps, setQuickMaxReps] = useState('');
 
   useEffect(() => {
     setAllExercises(getAllExercises());
@@ -122,7 +124,19 @@ export const TemplateEditorScreen: React.FC = () => {
       Alert.alert('Missing Info', 'Please enter an exercise name.');
       return;
     }
-    const newId = createExercise(quickName.trim(), quickMuscle, null, quickRestSec);
+    const minNum = parseInt(quickMinReps.trim(), 10);
+    const maxNum = parseInt(quickMaxReps.trim(), 10);
+    const cleanMin = Number.isFinite(minNum) && minNum > 0 ? minNum : null;
+    const cleanMax = Number.isFinite(maxNum) && maxNum > 0 ? maxNum : null;
+
+    const newId = createExercise(
+      quickName.trim(),
+      quickMuscle,
+      null,
+      quickRestSec,
+      cleanMin,
+      cleanMax
+    );
     const updated = getAllExercises();
     setAllExercises(updated);
     const created = updated.find((e) => e.id === newId);
@@ -131,6 +145,8 @@ export const TemplateEditorScreen: React.FC = () => {
     }
     setQuickName('');
     setQuickRestSec(120);
+    setQuickMinReps('');
+    setQuickMaxReps('');
     setQuickCreateOpen(false);
   };
 
@@ -332,6 +348,26 @@ export const TemplateEditorScreen: React.FC = () => {
                       </Text>
                     </TouchableOpacity>
                   ))}
+                </View>
+                <Text style={styles.label}>Target Reps (Optional)</Text>
+                <View style={styles.targetRow}>
+                  <TextInput
+                    style={[styles.input, styles.targetInput]}
+                    placeholder="Min (e.g. 8)"
+                    placeholderTextColor={COLORS.textMuted}
+                    keyboardType="number-pad"
+                    value={quickMinReps}
+                    onChangeText={setQuickMinReps}
+                  />
+                  <Text style={styles.targetDash}>—</Text>
+                  <TextInput
+                    style={[styles.input, styles.targetInput]}
+                    placeholder="Max (e.g. 10)"
+                    placeholderTextColor={COLORS.textMuted}
+                    keyboardType="number-pad"
+                    value={quickMaxReps}
+                    onChangeText={setQuickMaxReps}
+                  />
                 </View>
                 <Text style={styles.label}>Default Rest Time</Text>
                 <RestDurationPicker
@@ -625,6 +661,19 @@ const styles = StyleSheet.create({
   quickCreateBox: {
     gap: 8,
     paddingBottom: 16,
+  },
+  targetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  targetInput: {
+    flex: 1,
+    textAlign: 'center',
+  },
+  targetDash: {
+    color: COLORS.textMuted,
+    fontWeight: '700',
   },
   chipsWrap: {
     flexDirection: 'row',

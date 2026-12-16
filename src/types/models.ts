@@ -6,6 +6,8 @@ export interface Exercise {
   muscle_group: string;
   notes: string | null;
   default_rest_seconds: number;
+  target_reps_min: number | null;
+  target_reps_max: number | null;
   created_at: string;
 }
 
@@ -56,6 +58,8 @@ export interface SessionExercise {
   exercise_name: string;
   muscle_group: string;
   default_rest_seconds: number;
+  target_reps_min: number | null;
+  target_reps_max: number | null;
 }
 
 export interface WorkoutSet {
@@ -119,8 +123,14 @@ export interface ActiveRestTimerState {
   defaultSeconds: number;
 }
 
-export interface BackupExercise extends Omit<Exercise, 'default_rest_seconds'> {
+export interface BackupExercise
+  extends Omit<
+    Exercise,
+    'default_rest_seconds' | 'target_reps_min' | 'target_reps_max'
+  > {
   default_rest_seconds?: number;
+  target_reps_min?: number | null;
+  target_reps_max?: number | null;
 }
 
 export interface BackupPayload {
@@ -134,7 +144,11 @@ export interface BackupPayload {
     workout_sessions: WorkoutSession[];
     session_exercises: Omit<
       SessionExercise,
-      'exercise_name' | 'muscle_group' | 'default_rest_seconds'
+      | 'exercise_name'
+      | 'muscle_group'
+      | 'default_rest_seconds'
+      | 'target_reps_min'
+      | 'target_reps_max'
     >[];
     workout_sets: WorkoutSet[];
   };
