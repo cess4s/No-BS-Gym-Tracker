@@ -90,6 +90,7 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 interface SetRowProps {
   set: WorkoutSet;
   prevHintText: string;
+  prevRepsHintText: string;
   isWeightAutoFilled: boolean;
   isRepsAutoFilled: boolean;
   onFieldChange: (
@@ -114,6 +115,7 @@ interface SetRowProps {
 const SetRow: React.FC<SetRowProps> = ({
   set,
   prevHintText,
+  prevRepsHintText,
   isWeightAutoFilled,
   isRepsAutoFilled,
   onFieldChange,
@@ -128,7 +130,9 @@ const SetRow: React.FC<SetRowProps> = ({
     set.reps !== null && set.reps !== undefined ? String(set.reps) : ''
   );
   const [weightPlaceholder, setWeightPlaceholder] = useState(prevHintText || 'kg');
-  const [repsPlaceholder, setRepsPlaceholder] = useState('reps');
+  const [repsPlaceholder, setRepsPlaceholder] = useState(
+    prevRepsHintText || 'reps'
+  );
 
   const weightFocusedRef = useRef(false);
   const repsFocusedRef = useRef(false);
@@ -149,9 +153,9 @@ const SetRow: React.FC<SetRowProps> = ({
       setRepsStr(
         set.reps !== null && set.reps !== undefined ? String(set.reps) : ''
       );
-      setRepsPlaceholder('reps');
+      setRepsPlaceholder(prevRepsHintText || 'reps');
     }
-  }, [set.id, set.reps]);
+  }, [set.id, set.reps, prevRepsHintText]);
 
   const parseNum = (txt: string): number | null => {
     const normalized = txt.replace(',', '.').trim();
@@ -201,7 +205,7 @@ const SetRow: React.FC<SetRowProps> = ({
     repsFocusedRef.current = false;
     if (repsStr.trim() === '' && savedRepsBeforeClearRef.current !== null) {
       setRepsStr(savedRepsBeforeClearRef.current);
-      setRepsPlaceholder('reps');
+      setRepsPlaceholder(prevRepsHintText || 'reps');
     }
     savedRepsBeforeClearRef.current = null;
   };
@@ -218,9 +222,27 @@ const SetRow: React.FC<SetRowProps> = ({
     const finalWeightStr =
       weightStr.trim() !== ''
         ? weightStr
-        : savedWeightBeforeClearRef.current ?? '';
+        : next === 1
+          ? savedWeightBeforeClearRef.current ?? prevHintText
+          : '';
     const finalRepsStr =
-      repsStr.trim() !== '' ? repsStr : savedRepsBeforeClearRef.current ?? '';
+      repsStr.trim() !== ''
+        ? repsStr
+        : next === 1
+          ? savedRepsBeforeClearRef.current ?? prevRepsHintText
+          : '';
+
+    if (next === 1) {
+      if (weightStr.trim() === '' && finalWeightStr !== '') {
+        setWeightStr(finalWeightStr);
+      }
+      if (repsStr.trim() === '' && finalRepsStr !== '') {
+        setRepsStr(finalRepsStr);
+      }
+      savedWeightBeforeClearRef.current = null;
+      savedRepsBeforeClearRef.current = null;
+    }
+
     const parsedW = parseNum(finalWeightStr);
     const parsedR = parseNum(finalRepsStr);
 
@@ -431,6 +453,37 @@ export const ActiveWorkoutScreen: React.FC = () => {
     }
     updateSet(setId, fields);
 
+    if (
+      justCompleted &&
+      fields.weight !== null &&
+      fields.weight !== undefined &&
+      detail
+    ) {
+      for (const ex of detail.exercises) {
+        const idx = ex.sets.findIndex((s) => s.id === setId);
+        if (idx === -1) continue;
+
+        for (let j = idx + 1; j < ex.sets.length; j++) {
+          const targetSet = ex.sets[j];
+          if (targetSet.is_completed === 1) continue;
+          if (targetSet.weight !== null && targetSet.weight !== undefined) continue;
+
+          const targetPrev = ex.previousSets.find(
+            (p) => p.set_number === targetSet.set_number
+          );
+          const hasDistinctPrevWeight =
+            targetPrev?.weight !== null &&
+            targetPrev?.weight !== undefined &&
+            targetPrev.weight !== fields.weight;
+          if (hasDistinctPrevWeight) continue;
+
+          updateSet(targetSet.id, { weight: fields.weight });
+          autoFilledKeysRef.current.add(`${targetSet.id}:weight`);
+        }
+        break;
+      }
+    }
+
     if (justCompleted) {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       if (isLive) {
@@ -447,11 +500,28 @@ export const ActiveWorkoutScreen: React.FC = () => {
     loadDetail();
   };
 
-  const handleDeleteSet = (setId: number) => {
-    autoFilledKeysRef.current.delete(`${setId}:weight`);
-    autoFilledKeysRef.current.delete(`${setId}:reps`);
-    deleteSet(setId);
-    loadDetail();
+  const handleDeleteSet = (
+    setId: number,
+    setNumber: number,
+    exerciseName: string
+  ) => {
+    Alert.alert(
+      'Delete Set',
+      `Delete Set ${setNumber} from ${exerciseName}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            autoFilledKeysRef.current.delete(`${setId}:weight`);
+            autoFilledKeysRef.current.delete(`${setId}:reps`);
+            deleteSet(setId);
+            loadDetail();
+          },
+        },
+      ]
+    );
   };
 
   const handleAddExercise = (exId: number) => {
@@ -815,11 +885,16 @@ export const ActiveWorkoutScreen: React.FC = () => {
                       prevMatch?.weight !== null && prevMatch?.weight !== undefined
                         ? `${formatWeight(prevMatch.weight)}`
                         : '';
+                    const prevRepsHint =
+                      prevMatch?.reps !== null && prevMatch?.reps !== undefined
+                        ? `${prevMatch.reps}`
+                        : '';
                     return (
                       <SetRow
                         key={s.id}
                         set={s}
                         prevHintText={prevHint}
+                        prevRepsHintText={prevRepsHint}
                         isWeightAutoFilled={autoFilledKeysRef.current.has(
                           `${s.id}:weight`
                         )}
@@ -836,7 +911,9 @@ export const ActiveWorkoutScreen: React.FC = () => {
                             restSec
                           )
                         }
-                        onDelete={handleDeleteSet}
+                        onDelete={(setId) =>
+                          handleDeleteSet(setId, s.set_number, ex.exercise_name)
+                        }
                         canDelete={ex.sets.length > 1}
                       />
                     );
